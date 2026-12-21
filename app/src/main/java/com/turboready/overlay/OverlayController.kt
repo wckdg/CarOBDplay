@@ -17,21 +17,19 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
-import com.turboready.core.ConnStatus
-import com.turboready.core.CooldownState
 import com.turboready.core.LiveState
-import com.turboready.core.TempLevel
 import com.turboready.data.AppSettings
-import com.turboready.data.ColorStyle
 import com.turboready.data.DiagLog
 import com.turboready.data.Prefs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Plávajúca bublina nad všetkými aplikáciami. Okno je len veľkosti bubliny a je
- * FLAG_NOT_FOCUSABLE, takže navigácia aj hudba sa dajú ovládať ďalej.
+ * Floating badge above all apps. The window is only as big as the badge and FLAG_NOT_FOCUSABLE,
+ * so navigation and music stay fully usable. FLAG_SPLIT_TOUCH is NOT set, so a second finger that
+ * lands outside the badge still belongs to the gesture (pinch-to-resize works on a tiny badge).
  */
 class OverlayController(
     private val ctx: Context,
@@ -48,7 +46,9 @@ class OverlayController(
     private var panelAdded = false
     private var panelDone = false
     private var hidden = false
+    private var suppressed = false
     private var settings: AppSettings = Prefs.current
+    private var liveSizeDp = settings.bubbleSizeDp.toFloat()
     private var last = LiveState()
     private var snapAnim: ValueAnimator? = null
 
@@ -71,99 +71,74 @@ class OverlayController(
     private val unhideR = Runnable { unhide() }
 
     init {
-        bubble.configure(settings.bubbleSizeDp, settings.shape, settings.colorStyle, settings.opacity)
+        configureBubble()
         @SuppressLint("ClickableViewAccessibility")
         bubble.setOnTouchListener { _, e -> onTouch(e) }
         panel.setOnClickListener { hidePanel() }
     }
 
+    private fun configureBubble() {
+        bubble.maxWidthPx = screenSize().x - dp(8f)
+        bubble.configure(liveSizeDp, settings.shape, settings.opacity)
+    }
+
     fun canDraw() = Settings.canDrawOverlays(ctx)
 
-    // ------------------------------------------------------------ nastavenia / render
+    // ------------------------------------------------------------ settings / render
 
     fun applySettings(s: AppSettings) {
         val old = settings
         settings = s
-        bubble.configure(s.bubbleSizeDp, s.shape, s.colorStyle, s.opacity)
+        if (!scaling) liveSizeDp = s.bubbleSizeDp.toFloat()
+        configureBubble()
         if (!s.overlayEnabled) {
             hidePanel(); removeBubble(); return
         }
         if (bubbleAdded && (s.posX < 0 || s.posY < 0) && (old.posX >= 0 || old.posY >= 0)) {
             placeDefault(); safeUpdate()
         }
-        if (bubbleAdded && (old.bubbleSizeDp != s.bubbleSizeDp || old.shape != s.shape)) {
+        render(last)
+        if (bubbleAdded && (old.shape != s.shape || old.pillItems != s.pillItems || old.labelMode != s.labelMode ||
+                (!scaling && old.bubbleSizeDp != s.bubbleSizeDp))
+        ) {
             main.post { clampPos(); safeUpdate() }
         }
         ensureShown()
-        render(last)
     }
+
+    private var lastW = 0
 
     fun render(st: LiveState) {
         last = st
-        bubble.setContent(visuals(st))
-        if (panelAdded) panel.bind(st, panelDone)
+        bubble.setModel(BadgeModels.build(st, settings))
+        // cooldown prepends the turbo cell -> pill gets wider; keep it on screen
+        val w = bw()
+        if (bubbleAdded && w != lastW && !dragging && !scaling) main.post { clampPos(); safeUpdate() }
+        lastW = w
+        if (panelAdded) panel.bind(st, panelDone, settings.theme)
         if (!bubbleAdded) ensureShown()
     }
 
-    private fun visuals(st: LiveState): BubbleView.Content {
-        val cd = st.cooldown
-        val temp = st.displayTemp
-        val sig = settings.colorStyle == ColorStyle.SIGNATURE
-        return when {
-            cd is CooldownState.Running -> BubbleView.Content(
-                if (sig) Palette.ICE else 0xFF1E88E5.toInt(), "${cd.remainingSec}", " s", "TURBO", "COOLING",
-                ring = cd.remainingSec / cd.totalSec.toFloat().coerceAtLeast(1f),
-            )
-            temp == null -> BubbleView.Content(
-                if (sig) Palette.SILVER else Palette.GRAY, "--", "", statusShort(st), statusShort(st), ring = null,
-            )
-            else -> {
-                val src = st.source?.short ?: ""
-                val ready = if (st.source == com.turboready.core.TempSource.COOLANT) settings.coolReadyFrom else settings.oilReadyFrom
-                val warm = ((temp - 20.0) / (ready - 20.0).coerceAtLeast(1.0)).toFloat().coerceIn(0.04f, 1f)
-                val accent = if (sig) {
-                    when (st.level) {
-                        TempLevel.COLD -> Palette.RED
-                        TempLevel.WARM -> 0xFFFF8A80.toInt()
-                        else -> Palette.WHITE
-                    }
-                } else {
-                    when (st.level) {
-                        TempLevel.COLD -> Palette.RED
-                        TempLevel.WARM -> Palette.AMBER
-                        TempLevel.READY -> Palette.GREEN
-                        TempLevel.UNKNOWN -> Palette.GRAY
-                    }
-                }
-                val ring = if (sig) warm else null
-                if (cd is CooldownState.Done) BubbleView.Content(accent, "${temp.roundToInt()}", "°", "OFF OK", "OFF OK", ring = if (sig) 1f else null)
-                else BubbleView.Content(accent, "${temp.roundToInt()}", "°", src, st.level.label, ring = ring,
-                    gradient = st.level == TempLevel.WARM)
-            }
-        }
-    }
-
-    private fun statusShort(st: LiveState) = when (st.status) {
-        ConnStatus.WAITING_FOR_CAR -> "OFF"
-        ConnStatus.CONNECTING, ConnStatus.INIT -> "LINK"
-        ConnStatus.ERROR -> "ERROR"
-        ConnStatus.NO_DEVICE -> "SETUP"
-        ConnStatus.NO_PERMISSION -> "ALLOW"
-        ConnStatus.BT_OFF -> "BT OFF"
-        else -> "OBD"
+    /** Hide while the dashboard is on screen. */
+    fun setSuppressed(b: Boolean) {
+        if (b == suppressed) return
+        suppressed = b
+        if (b) { hidePanel(); removeBubble() } else { ensureShown(); render(last) }
     }
 
     // ------------------------------------------------------------ windows
 
     private fun ensureShown() {
-        if (!settings.overlayEnabled || hidden || bubbleAdded || !canDraw()) return
+        if (!settings.overlayEnabled || hidden || suppressed || bubbleAdded || !canDraw()) return
+        bubble.setModel(BadgeModels.build(last, settings))
         if (settings.posX < 0 || settings.posY < 0) placeDefault() else { bp.x = settings.posX; bp.y = settings.posY }
         clampPos()
         try {
             wm.addView(bubble, bp)
             bubbleAdded = true
+            publishBounds()
         } catch (e: Exception) {
-            DiagLog.i("OVERLAY", "Cannot show bubble: ${e.message}")
+            DiagLog.i("OVERLAY", "Cannot show badge: ${e.message}")
         }
     }
 
@@ -175,6 +150,11 @@ class OverlayController(
 
     private fun safeUpdate() {
         if (bubbleAdded) runCatching { wm.updateViewLayout(bubble, bp) }
+        publishBounds()
+    }
+
+    private fun publishBounds() {
+        screenBounds = if (bubbleAdded) android.graphics.Rect(bp.x, bp.y, bp.x + bw(), bp.y + bh()) else null
     }
 
     private fun screenSize(): Point =
@@ -187,12 +167,12 @@ class OverlayController(
             }
         }
 
-    private fun bw() = if (bubble.width > 0) bubble.width else bubble.desiredW()
-    private fun bh() = if (bubble.height > 0) bubble.height else bubble.desiredH()
+    private fun bw() = bubble.desiredW()
+    private fun bh() = bubble.desiredH()
 
     private fun placeDefault() {
         val s = screenSize()
-        bp.x = s.x - bubble.desiredW() - dp(6f)
+        bp.x = s.x - bw() - dp(6f)
         bp.y = (s.y * 0.3f).toInt()
     }
 
@@ -204,6 +184,7 @@ class OverlayController(
 
     fun onScreenChanged() {
         main.post {
+            configureBubble()
             clampPos(); safeUpdate()
             if (settings.snapToEdge) snapToEdge(save = false)
             hidePanel()
@@ -224,6 +205,10 @@ class OverlayController(
     private var dragging = false
     private var armed = false
     private var longFired = false
+    private var scaling = false
+    private var multiTouch = false
+    private var scaleStart = 0f
+    private var pinchStartSpan = 1f
     private val slop = max(10, ViewConfiguration.get(ctx).scaledTouchSlop)
 
     private val armR = Runnable {
@@ -237,17 +222,71 @@ class OverlayController(
         Toast.makeText(ctx, "TurboReady hidden for 10 min", Toast.LENGTH_SHORT).show()
     }
 
+    /** Distance between the first two fingers. */
+    private fun span(e: MotionEvent): Float =
+        if (e.pointerCount < 2) 0f else hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0)).coerceAtLeast(1f)
+
+    /**
+     * Own pinch handling (ScaleGestureDetector needs ~27 mm finger distance before it reacts,
+     * far too much for a tiny badge). Size follows the ratio of finger distances.
+     */
+    private fun onPinch(e: MotionEvent) {
+        val sp = span(e)
+        if (sp <= 1f) return
+        if (!scaling) {
+            if (kotlin.math.abs(sp - pinchStartSpan) < dp(4f)) return
+            scaling = true
+            pinchStartSpan = sp
+            scaleStart = liveSizeDp
+            return
+        }
+        resizeLive((scaleStart * sp / pinchStartSpan).coerceIn(MIN_SIZE_DP, MAX_SIZE_DP))
+    }
+
+    private fun endPinch() {
+        if (!scaling) return
+        val v = liveSizeDp.roundToInt()
+        Prefs.update { it.copy(bubbleSizeDp = v) }
+        scaling = false
+    }
+
+    /** Resize around the badge centre; text and icons scale with it. */
+    private fun resizeLive(sizeDp: Float) {
+        val ow = bw(); val oh = bh()
+        liveSizeDp = sizeDp
+        configureBubble()
+        // pill already as wide as the screen: don't let the stored size run away past what is shown
+        liveSizeDp = min(liveSizeDp, bubble.sizePx / density + 1f)
+        val nw = bw(); val nh = bh()
+        bp.x -= (nw - ow) / 2
+        bp.y -= (nh - oh) / 2
+        clampPos(); safeUpdate()
+    }
+
+    private fun cancelPending() {
+        main.removeCallbacks(armR); main.removeCallbacks(longR)
+    }
+
     private fun onTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 snapAnim?.cancel()
                 downX = e.rawX; downY = e.rawY
                 startX = bp.x; startY = bp.y
-                dragging = false; armed = false; longFired = false
+                dragging = false; armed = false; longFired = false; multiTouch = false
                 main.postDelayed(armR, ARM_MS)
                 main.postDelayed(longR, LONG_MS)
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // second finger: pinch-to-resize, no drag / tap / long-press
+                if (!multiTouch) pinchStartSpan = span(e)
+                multiTouch = true
+                dragging = false
+                cancelPending()
+                hidePanel()
+            }
             MotionEvent.ACTION_MOVE -> {
+                if (multiTouch) { if (e.pointerCount >= 2) onPinch(e); return true }
                 if (longFired) return true
                 val dx = e.rawX - downX
                 val dy = e.rawY - downY
@@ -255,7 +294,7 @@ class OverlayController(
                 // accidental-touch guard: drag only after moving > slop, or after a short hold
                 if (!dragging && (dist > slop || (armed && dist > dp(3f)))) {
                     dragging = true
-                    main.removeCallbacks(longR); main.removeCallbacks(armR)
+                    cancelPending()
                     hidePanel()
                 }
                 if (dragging) {
@@ -264,18 +303,26 @@ class OverlayController(
                     clampPos(); safeUpdate()
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (e.pointerCount <= 2) endPinch()
+            }
             MotionEvent.ACTION_UP -> {
-                main.removeCallbacks(armR); main.removeCallbacks(longR)
+                cancelPending()
+                endPinch()
                 when {
+                    multiTouch -> { if (settings.snapToEdge) snapToEdge(save = true) else savePos() }
                     dragging -> if (settings.snapToEdge) snapToEdge(save = true) else savePos()
                     !longFired -> togglePanel()
                 }
                 dragging = false
+                multiTouch = false
             }
             MotionEvent.ACTION_CANCEL -> {
-                main.removeCallbacks(armR); main.removeCallbacks(longR)
-                if (dragging) savePos()
+                cancelPending()
+                endPinch()
+                if (dragging || multiTouch) savePos()
                 dragging = false
+                multiTouch = false
             }
         }
         return true
@@ -300,7 +347,7 @@ class OverlayController(
         }
     }
 
-    // ------------------------------------------------------------ panel
+    // ------------------------------------------------------------ details panel
 
     private fun togglePanel() {
         if (panelAdded) hidePanel() else showPanel(PANEL_MS, done = false)
@@ -309,15 +356,23 @@ class OverlayController(
     private fun showPanel(durationMs: Long, done: Boolean) {
         if (!bubbleAdded) return
         panelDone = done
-        panel.bind(last, done)
+        panel.bind(last, done, settings.theme)
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val pw = panel.measuredWidth
         val ph = panel.measuredHeight
         val s = screenSize()
         val gap = dp(6f)
-        pp.x = if (bp.x + bw() / 2 > s.x / 2) bp.x - pw - gap else bp.x + bw() + gap
+        val belowOrAbove = bw() > s.x / 3
+        if (belowOrAbove) {
+            // wide pill: put the panel under (or above) it
+            pp.x = (bp.x + bw() / 2 - pw / 2).coerceIn(0, max(0, s.x - pw))
+            pp.y = if (bp.y + bh() + gap + ph < s.y) bp.y + bh() + gap else bp.y - ph - gap
+        } else {
+            pp.x = if (bp.x + bw() / 2 > s.x / 2) bp.x - pw - gap else bp.x + bw() + gap
+            pp.y = bp.y + bh() / 2 - ph / 2
+        }
         pp.x = pp.x.coerceIn(0, max(0, s.x - pw))
-        pp.y = (bp.y + bh() / 2 - ph / 2).coerceIn(0, max(0, s.y - ph))
+        pp.y = pp.y.coerceIn(0, max(0, s.y - ph))
         try {
             if (panelAdded) wm.updateViewLayout(panel, pp) else { wm.addView(panel, pp); panelAdded = true }
         } catch (e: Exception) {
@@ -367,5 +422,12 @@ class OverlayController(
         const val DONE_MS = 10_000L
         const val ARM_MS = 250L
         const val LONG_MS = 1200L
+        const val MIN_SIZE_DP = 32f
+        const val MAX_SIZE_DP = 130f
+
+        /** Current on-screen badge rectangle (for instrumentation tests), null when not shown. */
+        @Volatile
+        var screenBounds: android.graphics.Rect? = null
+            private set
     }
 }

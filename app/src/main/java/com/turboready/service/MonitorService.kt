@@ -26,6 +26,10 @@ import com.turboready.core.LiveState
 import com.turboready.data.DiagLog
 import com.turboready.data.Prefs
 import com.turboready.engine.TurboEngine
+import com.turboready.engine.UiVisibility
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.turboready.overlay.OverlayController
 import com.turboready.ui.MainActivity
 import kotlinx.coroutines.MainScope
@@ -100,6 +104,11 @@ class MonitorService : Service() {
             updateNotification(TurboEngine.state.value, force = true)
         }
         scope.launch { Prefs.flow.collect { overlay.applySettings(it) } }
+        scope.launch {
+            combine(UiVisibility.dashboardVisible, Prefs.flow.map { it.hideBadgeOnDashboard }) { vis, hide -> vis && hide }
+                .distinctUntilChanged()
+                .collect { overlay.setSuppressed(it) }
+        }
         scope.launch {
             TurboEngine.state.collect { st ->
                 overlay.render(st)

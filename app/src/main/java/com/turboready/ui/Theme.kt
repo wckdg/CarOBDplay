@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -11,11 +12,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object TR {
+    /** Accent follows the badge theme ("cold" colour) – red by default. */
+    val accent = mutableStateOf(Color(0xFFE1251B))
+    val Red: Color get() = accent.value
     val Black = Color(0xFF07070A)
     val Card = Color(0xFF111114)
     val CardHi = Color(0xFF17171B)
     val Line = Color(0xFF26262D)
-    val Red = Color(0xFFE1251B)
     val RedDeep = Color(0xFFA3120B)
     val White = Color(0xFFFFFFFF)
     val Text2 = Color(0xFF9A9AA3)
@@ -24,7 +27,8 @@ object TR {
     val Ok = Color(0xFFEDEDED)
 }
 
-private val scheme = darkColorScheme(
+@Composable
+private fun scheme() = darkColorScheme(
     primary = TR.Red,
     onPrimary = TR.White,
     primaryContainer = TR.RedDeep,
@@ -56,5 +60,5 @@ private val typography = Typography(
 
 @Composable
 fun TurboTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    MaterialTheme(colorScheme = scheme(), typography = typography, content = content)
 }
