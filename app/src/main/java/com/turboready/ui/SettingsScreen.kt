@@ -285,8 +285,8 @@ private fun AndroidAutoCard(s: AppSettings, live: LiveState) {
             Prefs.update { it.copy(publishState = v) }
         }
         SubHeader("Status words")
-        RadioRow("Slovensky · JEMNE / SKORO / ŠLIAP", s.lang == Lang.SK) { Prefs.update { it.copy(lang = Lang.SK) } }
-        RadioRow("English · EASY / ALMOST / PUSH", s.lang == Lang.EN) { Prefs.update { it.copy(lang = Lang.EN) } }
+        RadioRow("English · EASY / ALMOST / PUSH", s.lang == Lang.EN) { Prefs.update { it.copy(lang = Lang.EN, langChosen = true) } }
+        RadioRow("Slovak · JEMNE / SKORO / ŠLIAP", s.lang == Lang.SK) { Prefs.update { it.copy(lang = Lang.SK, langChosen = true) } }
         SubHeader("Preview")
         val now = System.currentTimeMillis()
         val sample = if (live.displayTemp != null) live else live.copy(

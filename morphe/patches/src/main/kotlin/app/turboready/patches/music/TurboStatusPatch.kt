@@ -15,7 +15,7 @@ import app.turboready.patches.music.Constants.TURBOREADY_PERMISSION
 
 /**
  * Shows the engine state from the TurboReady app in the artist line of the song, as Android Auto
- * and the media notification show it: "Artist · 🟢 85 °C ŠLIAP · TURBO 45 s".
+ * and the media notification show it: "Artist · 🟢 85 °C PUSH · TURBO 45 s".
  *
  * The patch does no OBD or Bluetooth work. It only reads TurboReady's broadcast/ContentProvider.
  * Without fresh data (TurboReady off, car off, data older than 10 s) the metadata stays original.
@@ -23,7 +23,7 @@ import app.turboready.patches.music.Constants.TURBOREADY_PERMISSION
 @Suppress("unused")
 val turboStatusPatch = patch(
     name = "TurboReady engine status",
-    description = "Adds the engine state from the TurboReady app (oil temperature, JEMNE / SKORO / ŠLIAP, " +
+    description = "Adds the engine state from the TurboReady app (oil temperature, EASY / ALMOST / PUSH, " +
         "turbo cooldown) to the artist line in Android Auto and the media notification. " +
         "Changes nothing when TurboReady has no fresh data.",
     default = true

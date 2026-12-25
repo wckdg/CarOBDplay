@@ -37,7 +37,7 @@ reinstalled from scratch, reinstall the consumer too. Updates are fine.
 | `color` | int | ARGB of the state colour (default red / orange / green / blue) |
 | `temp` | int? | °C, absent = no data |
 | `src` | string? | `OIL` or `COOL` (coolant used because oil isn't available) |
-| `label` | string | localised word: JEMNE / SKORO / ŠLIAP / MÔŽEŠ VYPNÚŤ (or EASY / ALMOST / PUSH / SAFE TO SWITCH OFF) |
+| `label` | string | localised word: EASY / ALMOST / PUSH / SAFE TO SWITCH OFF (or Slovak JEMNE / SKORO / ŠLIAP / MÔŽEŠ VYPNÚŤ) |
 | `cd` | int? | turbo cooldown seconds left |
 | `cdTotal` | int? | cooldown length |
 | `ts` | long | wall-clock ms when produced |
@@ -47,10 +47,10 @@ reinstalled from scratch, reinstall the consumer too. Updates are fine.
 - Use data only if `TurboPayload.usable(now)`: connected, state not `UNKNOWN`, `ts` at most **10 s** old.
 - Otherwise **change nothing**. Music must behave exactly as without TurboReady.
 - Text format: `TurboSubtitle.withArtist(artist, payload, now)`:
-  - `Artist · 🟢 85 °C ŠLIAP`
-  - `Artist · 🔵 92 °C ŠLIAP · TURBO 45 s`
-  - `Artist · 🔵 MÔŽEŠ VYPNÚŤ`
-  - `Artist · 🟠 H2O 75 °C SKORO` (coolant)
+  - `Artist · 🟢 85 °C PUSH`
+  - `Artist · 🔵 92 °C PUSH · TURBO 45 s`
+  - `Artist · 🔵 SAFE TO SWITCH OFF`
+  - `Artist · 🟠 H2O 75 °C ALMOST` (coolant)
 
 ## Testing without the patch
 Install **TurboReady Probe** (`probe/`). It reads the data exactly like the patch and shows the subtitle preview.

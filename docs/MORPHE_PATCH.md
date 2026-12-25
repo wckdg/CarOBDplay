@@ -5,7 +5,7 @@ song. Android Auto and the media notification show it, and the player itself sta
 
 ```
 Song title
-Artist · 🟢 85 °C ŠLIAP · TURBO 45 s
+Artist · 🟢 85 °C PUSH · TURBO 45 s
 ```
 
 - It does no OBD/Bluetooth work: it only reads TurboReady's local broadcast/provider ([DATA_CONTRACT.md](DATA_CONTRACT.md)).
@@ -29,7 +29,7 @@ Code: [`morphe/`](../morphe) (patch in `patches/`, runtime code in `extensions/`
 5. Install, sign in through MicroG as before.
 6. Check:
    - Test mode: play a song. The notification shows `Artist · TurboReady TEST ✓`, and so does Android Auto.
-   - Normal mode: TurboReady **Running** + **Demo mode** → `Artist · 🟢 85 °C ŠLIAP` within a few seconds.
+   - Normal mode: TurboReady **Running** + **Demo mode** → `Artist · 🟢 85 °C PUSH` within a few seconds.
 
 ## After a YouTube Music update
 

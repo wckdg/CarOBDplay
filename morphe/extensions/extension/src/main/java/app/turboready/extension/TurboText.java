@@ -30,7 +30,7 @@ public final class TurboText {
         public final int color;          // ARGB colour of the state
         public final Integer temp;       // °C, null = no data
         public final String source;      // "OIL" or "COOL"
-        public final String label;       // JEMNE / SKORO / ŠLIAP / MÔŽEŠ VYPNÚŤ ... (already localised)
+        public final String label;       // EASY / ALMOST / PUSH / SAFE TO SWITCH OFF ... (already localised)
         public final Integer cooldownSec;// seconds left, null = no countdown
         public final long timeMs;        // wall clock ms when produced
         public final boolean connected;  // live data (car or demo)
@@ -81,7 +81,7 @@ public final class TurboText {
         return "";
     }
 
-    /** Engine part only, e.g. "🟢 85 °C ŠLIAP · TURBO 45 s", or null when nothing should be shown. */
+    /** Engine part only, e.g. "🟢 85 °C PUSH · TURBO 45 s", or null when nothing should be shown. */
     public static String engine(Payload p, long nowMs) {
         if (!usable(p, nowMs)) return null;
         if ("DONE".equals(p.state)) return dot(p.state) + " " + p.label;

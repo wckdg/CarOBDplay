@@ -5,7 +5,7 @@ works with any OBD2 car and an ELM327-compatible adapter.
 
 **v2.0 = phone mode.** TurboReady runs on the phone, reads the car over Bluetooth LE (or Classic) and
 shares the state with the **patched YT Music**, which adds it to the song subtitle on the Android Auto
-media card (`Artist · 🟢 85 °C ŠLIAP · TURBO 45 s`). The Android Auto player itself stays exactly as it is.
+media card (`Artist · 🟢 85 °C PUSH · TURBO 45 s`). The Android Auto player itself stays exactly as it is.
 The head-unit features of v1.x (floating badge, split-screen dashboard) are still there, off by default.
 
 ![screenshots](docs/screenshots-1.1.png)
@@ -14,19 +14,19 @@ The head-unit features of v1.x (floating badge, split-screen dashboard) are stil
 - **OBD:** BLE first (auto-detects the serial characteristics of Vgate iCar Pro BLE, OBDLink CX, vLinker and FFE0/FFF0/18F0 clones), Classic SPP as fallback. *Auto* mode picks the right one per adapter.
   - Never scans in the background and never cancels discovery, so it leaves other Bluetooth/Wi-Fi links (ZLink / wireless Android Auto) alone.
 - **Auto-start without touching the phone:** link the adapter once (*OBD adapter → Auto-start when the adapter turns on*). Android then watches for it and starts TurboReady when the ignition powers the adapter. Needs Android 12+.
-- **States:** 🔴 JEMNE < 60 °C · 🟠 SKORO 60–80 °C · 🟢 ŠLIAP ≥ 80 °C (oil; coolant has its own thresholds) · 🔵 turbo cooldown 30–90 s after hard driving · "MÔŽEŠ VYPNÚŤ". Slovak or English words.
+- **States:** 🔴 EASY < 60 °C · 🟠 ALMOST 60–80 °C · 🟢 PUSH ≥ 80 °C (oil; coolant has its own thresholds) · 🔵 turbo cooldown 30–90 s after hard driving · "SAFE TO SWITCH OFF". English by default, Slovak words (JEMNE / SKORO / ŠLIAP) optional in settings.
 - **Sharing:** ContentProvider + permission-protected broadcast, documented in [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
 - **TurboReady Probe** (`probe/`): a small test app that reads the data exactly like the patch and shows the subtitle preview.
 
 ### Install (phone)
-1. Copy `TurboReady-2.0.apk` and `TurboReady-Probe.apk` to the phone (or use `adb install`). **Install TurboReady first**, then the Probe and later the patched YT Music: the permission is only granted to apps installed after TurboReady.
+1. Copy `TurboReady-2.1.apk` and `TurboReady-Probe.apk` to the phone (or use `adb install`). **Install TurboReady first**, then the Probe and later the patched YT Music: the permission is only granted to apps installed after TurboReady.
 2. Open TurboReady → ⚙ → **Permissions**: *Nearby devices*, *Notifications*, **Unrestricted battery** (important on Nothing OS).
 3. **OBD adapter**: keep *Auto*, tap **Select** (BLE adapters appear without pairing), then turn on **Auto-start when the adapter turns on**.
 4. Turn on **Running**. Check it with the Probe: it must show `usable: true` and the subtitle text.
 
 ADB, phone connected by USB (USB debugging on):
 ```
-adb install -r TurboReady-2.0.apk
+adb install -r TurboReady-2.1.apk
 adb install -r TurboReady-Probe.apk
 adb logcat -s TurboProbe          # live data as the patch will see it
 ```

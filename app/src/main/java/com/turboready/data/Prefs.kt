@@ -48,7 +48,7 @@ enum class PillItem(val title: String, val label: String) {
     TURBO("Turbo load / cooldown", "TRB"),
     LOAD("Engine load", "LOAD"),
     SPEED("Speed", "KMH"),
-    STATUS("Status word (JEMNE / SKORO / ŠLIAP)", ""),
+    STATUS("Status word (EASY / ALMOST / PUSH)", ""),
 }
 
 enum class LabelMode { ICONS, TEXT, NONE }
@@ -87,8 +87,10 @@ data class AppSettings(
     val shape: BubbleShape = BubbleShape.PILL,
     val themeName: String = ThemePreset.TRAFFIC.name,
     val theme: BadgeTheme = ThemePreset.TRAFFIC.theme,
-    /** Language of the status words (JEMNE/SKORO/ŠLIAP or EASY/ALMOST/PUSH). */
-    val lang: Lang = Lang.SK,
+    /** Language of the status words (EASY/ALMOST/PUSH, or Slovak JEMNE/SKORO/ŠLIAP). */
+    val lang: Lang = Lang.EN,
+    /** True once the user picked the language. Settings saved by 2.0 (Slovak default) lack it and switch to English. */
+    val langChosen: Boolean = false,
     /** Share the live state with other apps (YT Music patch) via broadcast + ContentProvider. */
     val publishState: Boolean = true,
     /** Adapter registered with Android's companion-device manager: Android wakes the app when it shows up. */
@@ -148,6 +150,7 @@ object Prefs {
         sp = p
         _flow.value = p.getString(KEY, null)
             ?.let { runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull() }
+            ?.let { if (it.langChosen) it else it.copy(lang = Lang.EN) }
             ?: AppSettings()
     }
 
