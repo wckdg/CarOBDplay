@@ -1,0 +1,57 @@
+# TurboReady → other apps: data contract (v1)
+
+TurboReady shares the live engine state with other apps on the same phone. Main consumer: the
+**YT Music patch** that adds the state to the song subtitle on the Android Auto media card.
+Everything is local: no network, no tracking.
+
+Source of truth: [`shared/contract/com/turboready/core/TurboStateContract.kt`](../shared/contract/com/turboready/core/TurboStateContract.kt)
+(self-contained, copy it verbatim into a consumer).
+
+## Access
+
+| What | Value |
+|---|---|
+| Permission (normal) | `com.turboready.permission.READ_STATE` |
+| ContentProvider | `content://com.turboready.state/current`: one row, or empty when nothing was published |
+| Change notification | `ContentObserver` on the same URI |
+| Broadcast | action `com.turboready.action.STATE`, extras = the same keys, sent with the permission above |
+| Rate | on every change (max ~4/s) + heartbeat every 3 s |
+
+A consumer needs in its manifest:
+```xml
+<uses-permission android:name="com.turboready.permission.READ_STATE" />
+<queries><provider android:authorities="com.turboready.state" /></queries>
+```
+and must register the broadcast receiver **at runtime** (manifest receivers don't get implicit broadcasts).
+
+**Install order matters:** a *normal* permission is only granted if the app defining it (TurboReady)
+is already installed when the consumer is installed. Install TurboReady first. If TurboReady is
+reinstalled from scratch, reinstall the consumer too. Updates are fine.
+
+## Keys
+
+| Key | Type | Meaning |
+|---|---|---|
+| `v` | int | contract version (1) |
+| `state` | string | `UNKNOWN`, `COLD`, `WARM`, `READY`, `COOLDOWN`, `DONE` |
+| `color` | int | ARGB of the state colour (default red / orange / green / blue) |
+| `temp` | int? | °C, absent = no data |
+| `src` | string? | `OIL` or `COOL` (coolant used because oil isn't available) |
+| `label` | string | localised word: JEMNE / SKORO / ŠLIAP / MÔŽEŠ VYPNÚŤ (or EASY / ALMOST / PUSH / SAFE TO SWITCH OFF) |
+| `cd` | int? | turbo cooldown seconds left |
+| `cdTotal` | int? | cooldown length |
+| `ts` | long | wall-clock ms when produced |
+| `conn` | int | 1 = live data (car or demo) |
+
+## Rules for consumers
+- Use data only if `TurboPayload.usable(now)`: connected, state not `UNKNOWN`, `ts` at most **10 s** old.
+- Otherwise **change nothing**. Music must behave exactly as without TurboReady.
+- Text format: `TurboSubtitle.withArtist(artist, payload, now)`:
+  - `Artist · 🟢 85 °C ŠLIAP`
+  - `Artist · 🔵 92 °C ŠLIAP · TURBO 45 s`
+  - `Artist · 🔵 MÔŽEŠ VYPNÚŤ`
+  - `Artist · 🟠 H2O 75 °C SKORO` (coolant)
+
+## Testing without the patch
+Install **TurboReady Probe** (`probe/`). It reads the data exactly like the patch and shows the subtitle preview.
+`adb logcat -s TurboProbe` prints every update.

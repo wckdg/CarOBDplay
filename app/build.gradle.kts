@@ -6,6 +6,8 @@ plugins {
 }
 
 android {
+    // the public data contract, shared with the Probe app and copied into the YT Music patch
+    sourceSets["main"].java.srcDir("../shared/contract")
     namespace = "com.turboready"
     compileSdk = 35
 
@@ -13,8 +15,8 @@ android {
         applicationId = "com.turboready"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

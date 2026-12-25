@@ -1,11 +1,47 @@
 # TurboReady
 
-Floating engine-temperature and turbo-cooldown badge for Android head units and phones.
-Built for a **BMW E92 330xd (N57, xDrive)**, but works with any OBD2 car and an ELM327 adapter.
+Engine warm-up and turbo-cooldown monitor for a **BMW E92 330d xDrive (N57D30A, 2010 LCI, D-CAN)**,
+works with any OBD2 car and an ELM327-compatible adapter.
+
+**v2.0 = phone mode.** TurboReady runs on the phone, reads the car over Bluetooth LE (or Classic) and
+shares the state with the **patched YT Music**, which adds it to the song subtitle on the Android Auto
+media card (`Artist · 🟢 85 °C ŠLIAP · TURBO 45 s`). The Android Auto player itself stays exactly as it is.
+The head-unit features of v1.x (floating badge, split-screen dashboard) are still there, off by default.
 
 ![screenshots](docs/screenshots-1.1.png)
 
-## What it does
+## Phase 1: phone app (this repo)
+- **OBD:** BLE first (auto-detects the serial characteristics of Vgate iCar Pro BLE, OBDLink CX, vLinker and FFE0/FFF0/18F0 clones), Classic SPP as fallback. *Auto* mode picks the right one per adapter.
+  - Never scans in the background and never cancels discovery, so it leaves other Bluetooth/Wi-Fi links (ZLink / wireless Android Auto) alone.
+- **Auto-start without touching the phone:** link the adapter once (*OBD adapter → Auto-start when the adapter turns on*). Android then watches for it and starts TurboReady when the ignition powers the adapter. Needs Android 12+.
+- **States:** 🔴 JEMNE < 60 °C · 🟠 SKORO 60–80 °C · 🟢 ŠLIAP ≥ 80 °C (oil; coolant has its own thresholds) · 🔵 turbo cooldown 30–90 s after hard driving · "MÔŽEŠ VYPNÚŤ". Slovak or English words.
+- **Sharing:** ContentProvider + permission-protected broadcast, documented in [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
+- **TurboReady Probe** (`probe/`): a small test app that reads the data exactly like the patch and shows the subtitle preview.
+
+### Install (phone)
+1. Copy `TurboReady-2.0.apk` and `TurboReady-Probe.apk` to the phone (or use `adb install`). **Install TurboReady first**, then the Probe and later the patched YT Music: the permission is only granted to apps installed after TurboReady.
+2. Open TurboReady → ⚙ → **Permissions**: *Nearby devices*, *Notifications*, **Unrestricted battery** (important on Nothing OS).
+3. **OBD adapter**: keep *Auto*, tap **Select** (BLE adapters appear without pairing), then turn on **Auto-start when the adapter turns on**.
+4. Turn on **Running**. Check it with the Probe: it must show `usable: true` and the subtitle text.
+
+ADB, phone connected by USB (USB debugging on):
+```
+adb install -r TurboReady-2.0.apk
+adb install -r TurboReady-Probe.apk
+adb logcat -s TurboProbe          # live data as the patch will see it
+```
+
+### Troubleshooting
+| Problem | Fix |
+|---|---|
+| Probe: *Permission denied* | TurboReady was installed after the Probe/YT Music. Reinstall the Probe (and later YT Music). |
+| Probe: *provider empty* | Service not running: open TurboReady, turn on **Running**. |
+| Status stays *Connecting* | Ignition on? BLE adapter: **Select** it again. Classic: pair it in Android Bluetooth settings first. Look at the **Log** section. |
+| Stops after a while | Battery → *Unrestricted* for TurboReady. On Nothing OS also turn off battery optimisation for it. |
+| Only coolant (H2O) shown | Normal on N57: PID 0x5C isn't supported. Set up the DDE custom command (below) for real oil temperature. |
+| Coloured dots show as boxes | Only on Android 9 and older (no emoji 12). Android 10+ and Android Auto on a current phone are fine. |
+
+## Head-unit features (v1.x, optional)
 - **Warm-up badge** over every app (navigation, music, split screen). It never takes a window or focus, so you can keep using the maps.
   - Signature style (default): black body, ring fills **red → white**, label **EASY / ALMOST / PUSH**.
   - Traffic-light style: solid red / orange / green.
@@ -19,8 +55,8 @@ Built for a **BMW E92 330xd (N57, xDrive)**, but works with any OBD2 car and an 
 - Foreground service, autostart on boot / charger / Bluetooth, auto-reconnect when the ignition comes on.
 - **Demo mode** with a simulated drive (4.5-minute loop).
 
-## Install
-1. Copy `TurboReady-1.1.apk` to the head unit or phone and install it (allow "unknown sources"). Installing over 1.0 keeps your settings.
+## Install (head unit)
+1. Copy the APK to the head unit or phone and install it (allow "unknown sources"). Installing over 1.0 keeps your settings.
 2. Open TurboReady → **Permissions**: allow *Display over other apps*, *Nearby devices / Location*, *Notifications*, *Unrestricted battery*.
 3. Pair the ELM327 in Android Bluetooth settings (PIN `1234` or `0000`). BLE adapters (Vgate iCar Pro BLE) don't need pairing.
 4. **OBD adapter → Select** → pick it. Protocol `6` = CAN 500 kbit, correct for E9x (D-CAN).
@@ -47,6 +83,7 @@ Note: `ATCEA` needs a genuine ELM327 v1.4b+/v2.x or an OBDLink. Cheap "v1.5" clo
 ```
 ./gradlew testDebugUnitTest assembleDebug     # needs Android SDK 35, JDK 17+
 ./gradlew connectedDebugAndroidTest           # pinch-resize test on a device/emulator
+./gradlew :probe:assembleDebug                # TurboReady Probe
 ```
 Kotlin, Jetpack Compose (settings), plain Views for the overlay (light, no lifecycle needed), coroutines.
 
@@ -57,4 +94,7 @@ Kotlin, Jetpack Compose (settings), plain Views for the overlay (light, no lifec
 | `engine/TurboEngine.kt` | connection loop, polling, reconnect, state |
 | `overlay/` | floating badge (pinch resize, pill cells), details panel, `BadgeModels` (what the pill shows) |
 | `service/` | foreground service, boot receiver, alerts |
-| `ui/` | dashboard (split-screen aware) + settings (Compose) |
+| `ui/` | dashboard (split-screen aware) + settings (Compose), companion-device link |
+| `share/` | `StatePublisher` (broadcast) + `StateProvider` (ContentProvider) |
+| `shared/contract/` | public data contract + subtitle format, shared with the Probe and the YT Music patch |
+| `probe/` | TurboReady Probe test consumer |

@@ -24,9 +24,8 @@ class BootReceiver : BroadcastReceiver() {
             else -> false
         }
         if (!start || MonitorService.running.value) return
-        if (!Settings.canDrawOverlays(ctx)) {
-            DiagLog.i("BOOT", "$action: overlay permission missing, not starting")
-            return
+        if (s.overlayEnabled && !Settings.canDrawOverlays(ctx)) {
+            DiagLog.i("BOOT", "$action: overlay permission missing, starting without the badge")
         }
         DiagLog.i("BOOT", "Autostart ($action)")
         runCatching {

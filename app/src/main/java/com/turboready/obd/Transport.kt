@@ -98,3 +98,34 @@ class ClassicTransport(private val adapter: BluetoothAdapter, private val addres
         socket = null; input = null; output = null
     }
 }
+
+/**
+ * Auto mode: tries [first], and on a failed connect [second]. Remembers which one worked
+ * ([preferSecond]) so later reconnects go straight to the right one.
+ */
+class FallbackTransport(
+    private val first: () -> ObdTransport,
+    private val second: () -> ObdTransport,
+    private val onWorked: (secondWorked: Boolean) -> Unit,
+) : ObdTransport {
+    private var active: ObdTransport? = null
+    override val describe: String get() = active?.describe ?: "auto"
+
+    override suspend fun connect() {
+        val a = first()
+        try {
+            a.connect(); active = a; onWorked(false); return
+        } catch (e: IOException) {
+            DiagLog.i("BT", "auto: ${a.describe} failed (${e.message}), trying the other type")
+            runCatching { a.close() }
+        }
+        val b = second()
+        b.connect()          // throws -> normal reconnect/backoff in the engine
+        active = b
+        onWorked(true)
+    }
+
+    override fun write(data: ByteArray) = (active ?: throw IOException("not connected")).write(data)
+    override fun readAvailable(): String = (active ?: throw IOException("not connected")).readAvailable()
+    override fun close() { active?.close(); active = null }
+}

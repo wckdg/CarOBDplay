@@ -115,7 +115,7 @@ class OverlayController(
         val w = bw()
         if (bubbleAdded && w != lastW && !dragging && !scaling) main.post { clampPos(); safeUpdate() }
         lastW = w
-        if (panelAdded) panel.bind(st, panelDone, settings.theme)
+        if (panelAdded) panel.bind(st, panelDone, settings.theme, settings.lang)
         if (!bubbleAdded) ensureShown()
     }
 
@@ -356,7 +356,7 @@ class OverlayController(
     private fun showPanel(durationMs: Long, done: Boolean) {
         if (!bubbleAdded) return
         panelDone = done
-        panel.bind(last, done, settings.theme)
+        panel.bind(last, done, settings.theme, settings.lang)
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val pw = panel.measuredWidth
         val ph = panel.measuredHeight

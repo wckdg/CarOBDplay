@@ -1,5 +1,6 @@
 package com.turboready.ui
 
+import com.turboready.core.Labels
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -110,10 +111,10 @@ fun Dashboard(onSettings: () -> Unit) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Service is stopped", fontWeight = FontWeight.Medium)
-                        Hint("Start it to read the car and show the badge.")
+                        Hint("Start it to read the car and share the data with Android Auto.")
                     }
                     PrimaryButton("Start") {
-                        if (!Settings.canDrawOverlays(ctx)) {
+                        if (Prefs.current.overlayEnabled && !Settings.canDrawOverlays(ctx)) {
                             Toast.makeText(ctx, "Open settings and allow 'Display over other apps'", Toast.LENGTH_LONG).show()
                             onSettings()
                         } else {
@@ -178,10 +179,10 @@ private fun Hero(st: LiveState, s: AppSettings, size: Dp, modifier: Modifier) {
                 )
                 Text(
                     when {
-                        cd is CooldownState.Running -> "TURBO COOLING"
-                        cd is CooldownState.Done -> "SAFE TO SWITCH OFF"
+                        cd is CooldownState.Running -> Labels.cooling(s.lang)
+                        cd is CooldownState.Done -> Labels.done(s.lang)
                         st.level == TempLevel.UNKNOWN -> "NO DATA"
-                        else -> "${st.level.label} · ${st.source?.short ?: ""}"
+                        else -> "${Labels.level(st.level, s.lang)} · ${st.source?.short ?: ""}"
                     },
                     fontSize = (size.value * 0.06f).coerceAtLeast(10f).sp, letterSpacing = 2.sp, color = accent,
                     fontWeight = FontWeight.Medium,

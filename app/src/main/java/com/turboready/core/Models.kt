@@ -4,7 +4,21 @@ enum class ConnStatus { STOPPED, DEMO, NO_DEVICE, NO_PERMISSION, BT_OFF, CONNECT
 
 enum class TempSource(val short: String) { OIL("OIL"), COOLANT("COOL") }
 
-enum class TempLevel(val label: String) { COLD("EASY"), WARM("ALMOST"), READY("PUSH"), UNKNOWN("--") }
+enum class TempLevel { COLD, WARM, READY, UNKNOWN }
+
+/** Language of the short status words (on the badge, dashboard and in the data sent to the YT Music patch). */
+enum class Lang { SK, EN }
+
+/** All user-visible status words in one place, so the language switch covers everything. */
+object Labels {
+    fun level(l: TempLevel, lang: Lang): String = when (lang) {
+        Lang.SK -> when (l) { TempLevel.COLD -> "JEMNE"; TempLevel.WARM -> "SKORO"; TempLevel.READY -> "ŠLIAP"; TempLevel.UNKNOWN -> "--" }
+        Lang.EN -> when (l) { TempLevel.COLD -> "EASY"; TempLevel.WARM -> "ALMOST"; TempLevel.READY -> "PUSH"; TempLevel.UNKNOWN -> "--" }
+    }
+    fun cooling(lang: Lang) = if (lang == Lang.SK) "TURBO CHLADNE" else "TURBO COOLING"
+    fun done(lang: Lang) = if (lang == Lang.SK) "MÔŽEŠ VYPNÚŤ" else "SAFE TO SWITCH OFF"
+    fun noData(lang: Lang) = if (lang == Lang.SK) "BEZ DÁT" else "NO DATA"
+}
 
 fun tempLevel(t: Double?, coldBelow: Int, readyFrom: Int): TempLevel = when {
     t == null -> TempLevel.UNKNOWN

@@ -28,7 +28,7 @@ class BleTransport(
 ) : ObdTransport {
 
     private val cccd = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-    private val ignoredServices = setOf("00001800", "00001801", "0000180a")
+    private val ignoredServices = setOf("00001800", "00001801", "0000180a", "0000180f")
     private val rx = StringBuffer()
     private var gatt: BluetoothGatt? = null
     private var writeChar: BluetoothGattCharacteristic? = null
@@ -51,20 +51,7 @@ class BleTransport(
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 ready.completeExceptionally(IOException("BLE services not found ($status)")); return
             }
-            var notifyC: BluetoothGattCharacteristic? = null
-            var writeC: BluetoothGattCharacteristic? = null
-            for (svc in g.services) {
-                if (svc.uuid.toString().take(8) in ignoredServices) continue
-                val n = svc.characteristics.firstOrNull {
-                    it.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
-                }
-                val w = svc.characteristics.firstOrNull {
-                    it.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
-                }
-                if (n != null && w != null) { notifyC = n; writeC = w; break }
-                if (notifyC == null) notifyC = n
-                if (writeC == null) writeC = w
-            }
+            val (notifyC, writeC) = pickSerial(g.services)
             if (notifyC == null || writeC == null) {
                 ready.completeExceptionally(IOException("BLE: no NOTIFY/WRITE characteristic found")); return
             }
@@ -103,9 +90,38 @@ class BleTransport(
         }
     }
 
+    /**
+     * Finds the "serial port" of the adapter: one NOTIFY/INDICATE characteristic for answers and one WRITE one
+     * for commands. Known layouts are preferred (Vgate iCar Pro BLE: FFE0/FFE1, many clones and STN/OBDLink
+     * style: FFF0/FFF1+FFF2, 18F0/2AF0+2AF1, Vgate vLinker E7810A71…); otherwise any vendor service that has both.
+     * Standard services (GAP, GATT, device info, battery) are skipped.
+     */
+    private fun pickSerial(services: List<android.bluetooth.BluetoothGattService>): Pair<BluetoothGattCharacteristic?, BluetoothGattCharacteristic?> {
+        fun isN(c: BluetoothGattCharacteristic) =
+            c.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
+        fun isW(c: BluetoothGattCharacteristic) =
+            c.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+        val usable = services.filter { it.uuid.toString().take(8) !in ignoredServices }
+        val ranked = usable.sortedBy { svc ->
+            val i = preferredServices.indexOf(svc.uuid.toString().take(8).lowercase())
+            if (i < 0) preferredServices.size else i
+        }
+        for (svc in ranked) {
+            val both = svc.characteristics.firstOrNull { isN(it) && isW(it) }
+            if (both != null) return both to both
+            val n = svc.characteristics.firstOrNull(::isN)
+            val w = svc.characteristics.firstOrNull(::isW)
+            if (n != null && w != null) return n to w
+        }
+        // last resort: notify and write found in different services
+        return usable.flatMap { it.characteristics }.firstOrNull(::isN) to usable.flatMap { it.characteristics }.firstOrNull(::isW)
+    }
+
+    private val preferredServices = listOf("0000ffe0", "0000fff0", "000018f0", "e7810a71")
+
     override suspend fun connect() {
         val device = adapter.getRemoteDevice(address)
-        runCatching { adapter.cancelDiscovery() }
+        // No cancelDiscovery() here: it is not needed for BLE and must not disturb other Bluetooth users (ZLink).
         gatt = device.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
         try {
             withTimeout(15_000) { ready.await() }

@@ -3,12 +3,14 @@ package com.turboready.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.turboready.core.CooldownConfig
+import com.turboready.core.Lang
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-enum class ConnType { CLASSIC, BLE }
+/** AUTO = decide from the paired/selected device (LE-only -> BLE, otherwise Classic, then BLE as fallback). */
+enum class ConnType { AUTO, CLASSIC, BLE }
 enum class BubbleShape { CIRCLE, PILL }
 
 /** Colours of the floating badge (ARGB). solid = whole badge filled with the state colour. */
@@ -46,7 +48,7 @@ enum class PillItem(val title: String, val label: String) {
     TURBO("Turbo load / cooldown", "TRB"),
     LOAD("Engine load", "LOAD"),
     SPEED("Speed", "KMH"),
-    STATUS("Status word (EASY / ALMOST / PUSH)", ""),
+    STATUS("Status word (JEMNE / SKORO / ŠLIAP)", ""),
 }
 
 enum class LabelMode { ICONS, TEXT, NONE }
@@ -58,7 +60,7 @@ data class AppSettings(
     val serviceEnabled: Boolean = false,
     val demoMode: Boolean = false,
     // adaptér
-    val connType: ConnType = ConnType.CLASSIC,
+    val connType: ConnType = ConnType.AUTO,
     val deviceAddress: String = "",
     val deviceName: String = "",
     val protocol: String = "6",
@@ -80,10 +82,17 @@ data class AppSettings(
     val fullHardSec: Int = 120,
     val idleRpmMax: Int = 1300,
     // bublina
-    val overlayEnabled: Boolean = true,
+    /** Floating badge over other apps. Off by default: on the phone the data goes to Android Auto via the YT Music patch. */
+    val overlayEnabled: Boolean = false,
     val shape: BubbleShape = BubbleShape.PILL,
-    val themeName: String = ThemePreset.SIGNATURE.name,
-    val theme: BadgeTheme = BadgeTheme(),
+    val themeName: String = ThemePreset.TRAFFIC.name,
+    val theme: BadgeTheme = ThemePreset.TRAFFIC.theme,
+    /** Language of the status words (JEMNE/SKORO/ŠLIAP or EASY/ALMOST/PUSH). */
+    val lang: Lang = Lang.SK,
+    /** Share the live state with other apps (YT Music patch) via broadcast + ContentProvider. */
+    val publishState: Boolean = true,
+    /** Adapter registered with Android's companion-device manager: Android wakes the app when it shows up. */
+    val companionAddress: String = "",
     val pillItems: List<PillItem> = listOf(PillItem.TEMP, PillItem.RPM, PillItem.TURBO),
     val labelMode: LabelMode = LabelMode.ICONS,
     val hideBadgeOnDashboard: Boolean = true,

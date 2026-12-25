@@ -80,6 +80,11 @@ import com.turboready.core.ConnStatus
 import com.turboready.core.CooldownState
 import com.turboready.core.Formula
 import com.turboready.core.LiveState
+import com.turboready.core.TurboSubtitle
+import com.turboready.core.TurboPayload
+import com.turboready.core.from
+import com.turboready.core.Lang
+import com.turboready.core.Labels
 import com.turboready.core.TempLevel
 import com.turboready.core.TempSource
 import com.turboready.data.AppSettings
@@ -149,12 +154,13 @@ fun SettingsScreen(resumeTick: Int, onBack: () -> Unit) {
         Header(onBack)
         PermissionsCard(resumeTick)
         ControlCard(s, running, live)
-        AppearanceCard(s, live)
-        BadgeCard(s, running)
-        DashboardCard(s)
+        AndroidAutoCard(s, live)
         AdapterCard(s, resumeTick)
         TempCard(s)
         TurboCard(s)
+        AppearanceCard(s, live)
+        BadgeCard(s, running)
+        DashboardCard(s)
         CustomPidCard(s, live)
         TerminalCard(live)
         LogCard(s)
@@ -197,7 +203,7 @@ private fun PermissionsCard(tick: Int) {
 
     if (overlayOk && btOk && notifOk && batteryOk) return
     SectionCard("Permissions") {
-        PermRow("Display over other apps", overlayOk, "Required for the floating badge") {
+        PermRow("Display over other apps", overlayOk, "Only for the optional floating badge") {
             ctx.safeStart(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")),
                 appDetails(ctx),
@@ -246,9 +252,9 @@ private fun ControlCard(s: AppSettings, running: Boolean, live: LiveState) {
     val ctx = LocalContext.current
     SectionCard("Service") {
         Hint(if (running) live.statusText + (if (live.adapterInfo.isNotBlank()) " · ${live.adapterInfo}" else "") else "Service stopped")
-        SwitchRow("Running", running, "Floating badge + OBD in the background") { on ->
+        SwitchRow("Running", running, "Reads the car in the background and shares the data") { on ->
             if (on) {
-                if (!Settings.canDrawOverlays(ctx)) {
+                if (s.overlayEnabled && !Settings.canDrawOverlays(ctx)) {
                     toast(ctx, "Allow 'Display over other apps' first")
                     return@SwitchRow
                 }
@@ -269,14 +275,44 @@ private fun ControlCard(s: AppSettings, running: Boolean, live: LiveState) {
     }
 }
 
+// ------------------------------------------------------------------ android auto
+
+@Composable
+private fun AndroidAutoCard(s: AppSettings, live: LiveState) {
+    SectionCard("Android Auto · YT Music") {
+        Hint("The patched YT Music reads the engine state from TurboReady and adds it to the song subtitle on the Android Auto media card. TurboReady itself never touches Android Auto.")
+        SwitchRow("Share engine state", s.publishState, "Broadcast + content provider, protected by a TurboReady permission. Offline, nothing leaves the phone.") { v ->
+            Prefs.update { it.copy(publishState = v) }
+        }
+        SubHeader("Status words")
+        RadioRow("Slovensky · JEMNE / SKORO / ŠLIAP", s.lang == Lang.SK) { Prefs.update { it.copy(lang = Lang.SK) } }
+        RadioRow("English · EASY / ALMOST / PUSH", s.lang == Lang.EN) { Prefs.update { it.copy(lang = Lang.EN) } }
+        SubHeader("Preview")
+        val now = System.currentTimeMillis()
+        val sample = if (live.displayTemp != null) live else live.copy(
+            status = ConnStatus.DEMO, displayTemp = 85.0, source = TempSource.OIL,
+            level = tempLevel(85.0, s.oilColdBelow, s.oilReadyFrom),
+        )
+        val p = TurboPayload.from(sample, s.theme.cold.toInt(), s.theme.warm.toInt(), s.theme.ready.toInt(), s.theme.cooldown.toInt(), s.lang, now)
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF1B1C20), RoundedCornerShape(12.dp)).padding(14.dp),
+        ) {
+            Text("Song title", fontWeight = FontWeight.Medium)
+            Text(TurboSubtitle.withArtist("Artist", p, now).toString(), color = TR.Text2)
+        }
+        Hint("Install TurboReady before the patched YT Music, so Android grants YT Music the permission. If you reinstall TurboReady, reinstall YT Music too.")
+    }
+}
+
 // ------------------------------------------------------------------ adapter
 
 @Composable
 private fun AdapterCard(s: AppSettings, tick: Int) {
     var picker by remember { mutableStateOf(false) }
     SectionCard("OBD adapter · ELM327") {
-        RadioRow("Bluetooth Classic (SPP)", s.connType == ConnType.CLASSIC) { Prefs.update { it.copy(connType = ConnType.CLASSIC) } }
-        RadioRow("Bluetooth LE (Vgate iCar Pro BLE …)", s.connType == ConnType.BLE) { Prefs.update { it.copy(connType = ConnType.BLE) } }
+        RadioRow("Auto (recommended) · BLE or Classic", s.connType == ConnType.AUTO) { Prefs.update { it.copy(connType = ConnType.AUTO) } }
+        RadioRow("Bluetooth LE only (Vgate iCar Pro BLE, OBDLink CX)", s.connType == ConnType.BLE) { Prefs.update { it.copy(connType = ConnType.BLE) } }
+        RadioRow("Bluetooth Classic only (SPP)", s.connType == ConnType.CLASSIC) { Prefs.update { it.copy(connType = ConnType.CLASSIC) } }
         Row(
             Modifier.fillMaxWidth().border(1.dp, TR.Line, RoundedCornerShape(12.dp)).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -293,10 +329,11 @@ private fun AdapterCard(s: AppSettings, tick: Int) {
             Prefs.update { it.copy(protocol = v.trim().uppercase().take(2)) }
         }
         IntSlider("Poll interval", s.pollMs, 100..1000, 50, " ms") { v -> Prefs.update { it.copy(pollMs = v) } }
-        Hint("Pair a Classic adapter in Android Bluetooth settings first (PIN 1234 or 0000). The service reconnects automatically after any change.")
+        CompanionLinkRow(s)
+        Hint("BLE adapters need no pairing: Select scans for them. A Classic adapter must be paired in Android Bluetooth settings first (PIN 1234 or 0000). The service reconnects automatically after any change.")
     }
     if (picker) {
-        if (s.connType == ConnType.CLASSIC) BondedDialog(tick) { picker = false } else BleScanDialog { picker = false }
+        if (s.connType == ConnType.CLASSIC) BondedDialog(tick) { picker = false } else BleScanDialog(withBonded = s.connType == ConnType.AUTO) { picker = false }
     }
 }
 
@@ -335,7 +372,7 @@ private fun BondedDialog(tick: Int, onDismiss: () -> Unit) {
                 }
                 devices.forEach { (name, addr) ->
                     DeviceRow(name, addr) {
-                        Prefs.update { it.copy(deviceName = name, deviceAddress = addr, connType = ConnType.CLASSIC) }
+                        Prefs.update { it.copy(deviceName = name, deviceAddress = addr, connType = if (it.connType == ConnType.AUTO) ConnType.AUTO else ConnType.CLASSIC) }
                         onDismiss()
                     }
                 }
@@ -350,9 +387,16 @@ private fun BondedDialog(tick: Int, onDismiss: () -> Unit) {
 
 @SuppressLint("MissingPermission")
 @Composable
-private fun BleScanDialog(onDismiss: () -> Unit) {
+private fun BleScanDialog(withBonded: Boolean = false, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val found = remember { mutableStateMapOf<String, String>() }
+    if (withBonded) LaunchedEffect(Unit) {
+        // Auto mode: show already paired (Classic) adapters together with BLE scan results
+        runCatching {
+            (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.bondedDevices.orEmpty()
+                .filter { looksObd(it.name ?: "") }.forEach { found[it.address] = "${it.name} (paired)" }
+        }
+    }
     var error by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) {
         val scanner = runCatching {
@@ -375,14 +419,14 @@ private fun BleScanDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = TR.Card,
-        title = { Text("Scanning for BLE adapters…") },
+        title = { Text(if (withBonded) "OBD adapters" else "Scanning for BLE adapters…") },
         text = {
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                 error?.let { Text(it, color = TR.Red) }
                 if (Build.VERSION.SDK_INT < 31) Hint("On Android 9–11, location (GPS) must be on and allowed for this app.")
                 found.entries.sortedByDescending { looksObd(it.value) }.forEach { (addr, name) ->
                     DeviceRow(name, addr) {
-                        Prefs.update { it.copy(deviceName = name, deviceAddress = addr, connType = ConnType.BLE) }
+                        Prefs.update { it.copy(deviceName = name.removeSuffix(" (paired)"), deviceAddress = addr, connType = if (it.connType == ConnType.AUTO) ConnType.AUTO else ConnType.BLE) }
                         onDismiss()
                     }
                 }
@@ -398,20 +442,20 @@ private fun BleScanDialog(onDismiss: () -> Unit) {
 private fun TempCard(s: AppSettings) {
     SectionCard("Warm-up thresholds") {
         SubHeader("Oil")
-        IntSlider("EASY below", s.oilColdBelow, 30..100, 1, " °C") { v ->
+        IntSlider("${Labels.level(TempLevel.COLD, s.lang)} below", s.oilColdBelow, 30..100, 1, " °C") { v ->
             Prefs.update { it.copy(oilColdBelow = v, oilReadyFrom = maxOf(it.oilReadyFrom, v + 1)) }
         }
-        IntSlider("PUSH from", s.oilReadyFrom, 40..120, 1, " °C") { v ->
+        IntSlider("${Labels.level(TempLevel.READY, s.lang)} from", s.oilReadyFrom, 40..120, 1, " °C") { v ->
             Prefs.update { it.copy(oilReadyFrom = v, oilColdBelow = minOf(it.oilColdBelow, v - 1)) }
         }
         SubHeader("Coolant · used when oil is unavailable")
-        IntSlider("EASY below", s.coolColdBelow, 30..100, 1, " °C") { v ->
+        IntSlider("${Labels.level(TempLevel.COLD, s.lang)} below", s.coolColdBelow, 30..100, 1, " °C") { v ->
             Prefs.update { it.copy(coolColdBelow = v, coolReadyFrom = maxOf(it.coolReadyFrom, v + 1)) }
         }
-        IntSlider("PUSH from", s.coolReadyFrom, 40..120, 1, " °C") { v ->
+        IntSlider("${Labels.level(TempLevel.READY, s.lang)} from", s.coolReadyFrom, 40..120, 1, " °C") { v ->
             Prefs.update { it.copy(coolReadyFrom = v, coolColdBelow = minOf(it.coolColdBelow, v - 1)) }
         }
-        Hint("Coolant warms up much faster than oil, so it has its own, stricter thresholds. Between the two values the badge shows ALMOST.")
+        Hint("Coolant warms up much faster than oil, so it has its own, stricter thresholds. Between the two values the state is ${Labels.level(TempLevel.WARM, s.lang)}.")
         SwitchRow("Always show coolant", s.forceCoolant) { v -> Prefs.update { it.copy(forceCoolant = v) } }
     }
 }

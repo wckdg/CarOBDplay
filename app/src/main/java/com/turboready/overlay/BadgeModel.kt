@@ -1,5 +1,6 @@
 package com.turboready.overlay
 
+import com.turboready.core.Labels
 import com.turboready.R
 import com.turboready.core.ConnStatus
 import com.turboready.core.CooldownState
@@ -151,7 +152,7 @@ object BadgeModels {
                         cd is CooldownState.Running -> "COOLING"
                         cd is CooldownState.Done -> "OFF OK"
                         temp == null -> statusShort(st)
-                        else -> st.level.label
+                        else -> Labels.level(st.level, s.lang)
                     }
                     Cell(item, null, "", word, "", "COOLING", if (solid) text else accent, accent)
                 }

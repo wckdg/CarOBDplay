@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         UiVisibility.dashboardVisible.value = true
         val s = Prefs.current
-        if (s.serviceEnabled && !MonitorService.running.value && Settings.canDrawOverlays(this)) {
+        if (s.serviceEnabled && !MonitorService.running.value && (!s.overlayEnabled || Settings.canDrawOverlays(this))) {
             MonitorService.start(this)
         }
     }

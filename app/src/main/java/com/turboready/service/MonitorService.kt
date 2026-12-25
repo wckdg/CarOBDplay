@@ -1,5 +1,7 @@
 package com.turboready.service
 
+import com.turboready.core.Labels
+import com.turboready.share.StatePublisher
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -104,6 +106,8 @@ class MonitorService : Service() {
             updateNotification(TurboEngine.state.value, force = true)
         }
         scope.launch { Prefs.flow.collect { overlay.applySettings(it) } }
+        // live state for the YT Music patch (broadcast + ContentProvider)
+        StatePublisher.start(this, scope, TurboEngine.state)
         scope.launch {
             combine(UiVisibility.dashboardVisible, Prefs.flow.map { it.hideBadgeOnDashboard }) { vis, hide -> vis && hide }
                 .distinctUntilChanged()
@@ -148,6 +152,7 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        StatePublisher.stop(this)
         overlay.destroy()
         TurboEngine.stop()
         runCatching { unregisterReceiver(btReceiver) }
@@ -189,8 +194,8 @@ class MonitorService : Service() {
         val t = st.displayTemp
         val main = when {
             cd is CooldownState.Running -> "Turbo cooling: ${cd.remainingSec} s"
-            cd is CooldownState.Done -> "Safe to switch off"
-            t != null -> "${st.source?.short ?: ""} ${t.roundToInt()} °C · ${st.level.label}"
+            cd is CooldownState.Done -> Labels.done(Prefs.current.lang)
+            t != null -> "${st.source?.short ?: ""} ${t.roundToInt()} °C · ${Labels.level(st.level, Prefs.current.lang)}"
             else -> st.statusText
         }
         val hid = if (hiddenUntil > 0) " · bubble hidden until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(hiddenUntil))}" else ""

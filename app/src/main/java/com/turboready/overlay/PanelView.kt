@@ -1,5 +1,6 @@
 package com.turboready.overlay
 
+import com.turboready.core.Labels
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -81,7 +82,7 @@ class PanelView(ctx: Context) : LinearLayout(ctx) {
             ((((c shr 8) and 0xFF) * f).toInt() shl 8) or ((c and 0xFF) * f).toInt()
     }
 
-    fun bind(st: LiveState, done: Boolean, th: BadgeTheme) {
+    fun bind(st: LiveState, done: Boolean, th: BadgeTheme, lang: com.turboready.core.Lang) {
         applyTheme(th)
         val cold = th.cold.toInt(); val warm = th.warm.toInt(); val ready = th.ready.toInt(); val cool = th.cooldown.toInt()
         val textC = th.text.toInt()
@@ -91,17 +92,17 @@ class PanelView(ctx: Context) : LinearLayout(ctx) {
         val cd = st.cooldown
         when {
             done -> {
-                title.text = "SAFE TO SWITCH OFF"
+                title.text = Labels.done(lang)
                 title.setTextColor(ready)
                 accentBar.setBackgroundColor(ready)
             }
             cd is CooldownState.Running -> {
-                title.text = "TURBO COOLING  ${cd.remainingSec} s"
+                title.text = "${Labels.cooling(lang)}  ${cd.remainingSec} s"
                 title.setTextColor(cool)
                 accentBar.setBackgroundColor(cool)
             }
             else -> {
-                title.text = if (st.level == TempLevel.UNKNOWN) "NO DATA" else st.level.label
+                title.text = if (st.level == TempLevel.UNKNOWN) Labels.noData(lang) else Labels.level(st.level, lang)
                 val col = when (st.level) {
                     TempLevel.COLD -> cold
                     TempLevel.WARM -> warm

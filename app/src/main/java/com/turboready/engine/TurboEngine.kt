@@ -26,6 +26,7 @@ import com.turboready.data.Prefs
 import com.turboready.obd.BleTransport
 import com.turboready.obd.ClassicTransport
 import com.turboready.obd.Elm327
+import com.turboready.obd.FallbackTransport
 import com.turboready.obd.ObdTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -65,6 +66,28 @@ object TurboEngine {
     @Volatile private var elm: Elm327? = null
     private val cooldown = CooldownLogic()
     private val reconnectSignal = MutableStateFlow(0)
+
+    /** Auto mode: which transport type worked last time for which address (in memory only). */
+    private val autoBle = HashMap<String, Boolean>()
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun makeTransport(app: Context, adapter: android.bluetooth.BluetoothAdapter, key: ConnKey): ObdTransport {
+        val ble = { BleTransport(app, adapter, key.address) }
+        val classic = { ClassicTransport(adapter, key.address) }
+        return when (key.type) {
+            ConnType.BLE -> ble()
+            ConnType.CLASSIC -> classic()
+            ConnType.AUTO -> {
+                // LE-only device or a BLE adapter seen in a scan -> BLE; paired Classic/dual -> SPP. Unknown -> BLE first.
+                val type = runCatching { adapter.getRemoteDevice(key.address).type }.getOrDefault(android.bluetooth.BluetoothDevice.DEVICE_TYPE_UNKNOWN)
+                val bleFirst = autoBle[key.address] ?: (type != android.bluetooth.BluetoothDevice.DEVICE_TYPE_CLASSIC &&
+                    type != android.bluetooth.BluetoothDevice.DEVICE_TYPE_DUAL)
+                if (type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE) ble()
+                else if (bleFirst) FallbackTransport(ble, classic) { second -> autoBle[key.address] = !second }
+                else FallbackTransport(classic, ble) { second -> autoBle[key.address] = second }
+            }
+        }
+    }
 
     private data class ConnKey(val demo: Boolean, val type: ConnType, val address: String, val protocol: String)
 
@@ -199,9 +222,7 @@ object TurboEngine {
                 delay(3000)
                 continue
             }
-            val transport: ObdTransport =
-                if (key.type == ConnType.BLE) BleTransport(app, adapter!!, key.address)
-                else ClassicTransport(adapter!!, key.address)
+            val transport: ObdTransport = makeTransport(app, adapter!!, key)
             try {
                 setStatus(ConnStatus.CONNECTING, "Connecting to ${Prefs.current.deviceName.ifBlank { key.address }}…")
                 transport.connect()
