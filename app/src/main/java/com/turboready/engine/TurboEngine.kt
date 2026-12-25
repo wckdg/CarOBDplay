@@ -141,7 +141,7 @@ object TurboEngine {
         synchronized(cooldown) { cooldown.dataLost() }
         _state.update {
             it.copy(snapshot = Snapshot(), displayTemp = null, source = null, level = TempLevel.UNKNOWN,
-                cooldown = CooldownState.Idle)
+                cooldown = CooldownState.Idle, boostPeakBar = null)
         }
     }
 
@@ -169,7 +169,11 @@ object TurboEngine {
             TempSource.COOLANT -> tempLevel(temp, s.coolColdBelow, s.coolReadyFrom)
             null -> TempLevel.UNKNOWN
         }
-        _state.update { it.copy(snapshot = snap, displayTemp = temp, source = src, level = level, cooldown = cd, loadScore = score) }
+        val boost = snap.boostBar
+        _state.update {
+            val peak = listOfNotNull(it.boostPeakBar, boost).maxOrNull()
+            it.copy(snapshot = snap, displayTemp = temp, source = src, level = level, cooldown = cd, loadScore = score, boostPeakBar = peak)
+        }
     }
 
     private fun tickCooldown() {
@@ -273,7 +277,9 @@ object TurboEngine {
             e.transaction { detectFastMode() }
             val supported = e.transaction { supportedPids() }
             val has5C = Pids.OIL in supported
-            DiagLog.i(TAG, "Supported PIDs: ${supported.sorted().joinToString(" ") { "%02X".format(it) }} | 5C=${has5C} | fast mode=${e.fastResponses}")
+            val hasMap = Pids.MAP in supported
+            val hasBaro = Pids.BARO in supported
+            DiagLog.i(TAG, "Supported PIDs: ${supported.sorted().joinToString(" ") { "%02X".format(it) }} | 5C=${has5C} | boost=${hasMap}/${hasBaro} | fast mode=${e.fastResponses}")
             setStatus(ConnStatus.CONNECTED, "Connected to car")
 
             // 3) polling
@@ -285,17 +291,26 @@ object TurboEngine {
             var cool: Double? = null
             var customFails = 0
             var customRetryAt = 0L
+            var baro: Int? = null
             while (true) {
                 val s = Prefs.current
                 val v = s.verboseLog
                 val t0 = SystemClock.elapsedRealtime()
                 val qs = e.transaction {
-                    listOf(queryPid(Pids.RPM, 1000, v), queryPid(Pids.SPEED, 1000, v), queryPid(Pids.LOAD, 1000, v))
+                    listOfNotNull(
+                        queryPid(Pids.RPM, 1000, v), queryPid(Pids.SPEED, 1000, v), queryPid(Pids.LOAD, 1000, v),
+                        if (hasMap) queryPid(Pids.MAP, 1000, v) else null,
+                    )
+                }
+                val map = qs.getOrNull(3)?.let { (it as? Elm327.Q.Data)?.let { d -> Pids.kpa(d.bytes) } }
+                // Outside pressure barely changes: read it now and then.
+                if (hasBaro && (baro == null || cycle % 120 == 0)) {
+                    baro = (e.transaction { queryPid(Pids.BARO, 1000, v) } as? Elm327.Q.Data)?.let { Pids.kpa(it.bytes) } ?: baro
                 }
                 val rpm = (qs[0] as? Elm327.Q.Data)?.let { Pids.rpm(it.bytes) }
                 val speed = (qs[1] as? Elm327.Q.Data)?.let { Pids.speed(it.bytes) }
                 val load = (qs[2] as? Elm327.Q.Data)?.let { Pids.load(it.bytes) }
-                val allTimeout = qs.all { it is Elm327.Q.Fail && it.err == ElmParser.Err.TIMEOUT }
+                val allTimeout = qs.take(3).all { it is Elm327.Q.Fail && it.err == ElmParser.Err.TIMEOUT }
                 timeoutStreak = if (allTimeout) timeoutStreak + 1 else 0
                 if (timeoutStreak >= 4) throw IOException("Adapter not responding (timeouts)")
 
@@ -336,7 +351,7 @@ object TurboEngine {
                     clearData()
                     continue@outer
                 }
-                if (anyOk) publish(Snapshot(oil, cool, rpm, speed, load, oilFrom, t0))
+                if (anyOk) publish(Snapshot(oil, cool, rpm, speed, load, oilFrom, t0, map, baro))
                 cycle++
                 val el = SystemClock.elapsedRealtime() - t0
                 delay((s.pollMs - el).coerceAtLeast(20))

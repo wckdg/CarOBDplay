@@ -28,6 +28,8 @@ class DemoSimulator(private val t0: Long, private val rnd: Random = Random(7)) {
             else -> { speed = 0.0; rpm = 780.0; load = 15.0 }
         }
         fun n(a: Double) = (rnd.nextDouble() - 0.5) * 2 * a
+        // Boost follows load and rpm: ~1.5 bar on the motorway run, a little in town, none at idle.
+        val boost = if (rpm < 1000) 0.0 else (load / 100.0) * (rpm / 4000.0).coerceAtMost(1.0) * 1.6
         return Snapshot(
             oilTemp = (oil + n(0.3)).let { Math.round(it * 10) / 10.0 },
             coolantTemp = (cool + n(0.3)).let { Math.round(it * 10) / 10.0 },
@@ -36,6 +38,8 @@ class DemoSimulator(private val t0: Long, private val rnd: Random = Random(7)) {
             load = (load + n(2.0)).roundToInt().coerceIn(0, 100),
             oilFrom = "demo",
             t = now,
+            mapKpa = (100 + boost * 100 + n(2.0)).roundToInt().coerceIn(95, 255),
+            baroKpa = 100,
         )
     }
 }

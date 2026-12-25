@@ -9,6 +9,7 @@ import com.turboready.core.TurboPayload
 import com.turboready.core.from
 import com.turboready.core.TurboPublicState
 import com.turboready.core.TurboStateContract
+import com.turboready.core.TempSource
 import com.turboready.data.DiagLog
 import com.turboready.data.Prefs
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ object StatePublisher {
                 val p = TurboPayload.from(
                     states.value, s.theme.cold.toInt(), s.theme.warm.toInt(), s.theme.ready.toInt(),
                     s.theme.cooldown.toInt(), s.lang, now,
+                    readyAt = if (states.value.source == TempSource.COOLANT) s.coolReadyFrom else s.oilReadyFrom,
                 )
                 val changed = p.content() != lastSent?.content()
                 if (s.publishState && (changed || now - lastAt >= HEARTBEAT_MS)) {

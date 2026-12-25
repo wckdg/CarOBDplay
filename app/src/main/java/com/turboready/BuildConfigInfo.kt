@@ -1,5 +1,5 @@
 package com.turboready
 
 object BuildConfigInfo {
-    const val VERSION = "2.2"
+    const val VERSION = "2.3"
 }

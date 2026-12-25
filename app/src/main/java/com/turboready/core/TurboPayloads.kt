@@ -1,7 +1,9 @@
 package com.turboready.core
 
 /** Builds the public [TurboPayload] from the engine state. Colours come from the theme (default = traffic light). */
-fun TurboPayload.Companion.from(st: LiveState, cold: Int, warm: Int, ready: Int, cooldown: Int, lang: Lang, nowMs: Long): TurboPayload {
+fun TurboPayload.Companion.from(
+    st: LiveState, cold: Int, warm: Int, ready: Int, cooldown: Int, lang: Lang, nowMs: Long, readyAt: Int? = null,
+): TurboPayload {
     val live = st.status == ConnStatus.CONNECTED || st.status == ConnStatus.DEMO
     val cd = st.cooldown
     val temp = st.displayTemp?.let { Math.round(it).toInt() }
@@ -29,5 +31,11 @@ fun TurboPayload.Companion.from(st: LiveState, cold: Int, warm: Int, ready: Int,
         cooldownTotal = (cd as? CooldownState.Running)?.totalSec,
         timeMs = nowMs,
         connected = live,
+        oil = st.snapshot.oilTemp?.let { Math.round(it).toInt() },
+        coolant = st.snapshot.coolantTemp?.let { Math.round(it).toInt() },
+        // Rounded to 0.1 bar: finer steps would only make the payload change all the time.
+        boostCbar = st.snapshot.boostBar?.let { (Math.round(it * 10) * 10).toInt() },
+        boostPeakCbar = st.boostPeakBar?.let { (Math.round(it * 10) * 10).toInt() },
+        readyAt = readyAt,
     )
 }

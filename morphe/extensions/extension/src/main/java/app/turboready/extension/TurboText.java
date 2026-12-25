@@ -14,7 +14,9 @@ public final class TurboText {
     public static final String PERMISSION = "com.turboready.permission.READ_STATE";
     public static final String URI = "content://com.turboready.state/current";
     static final String K_STATE = "state", K_COLOR = "color", K_TEMP = "temp", K_SOURCE = "src",
-            K_LABEL = "label", K_COOLDOWN = "cd", K_TIME = "ts", K_CONNECTED = "conn";
+            K_LABEL = "label", K_COOLDOWN = "cd", K_TIME = "ts", K_CONNECTED = "conn",
+            K_COOLDOWN_TOTAL = "cdTotal", K_OIL = "oil", K_COOLANT = "cool", K_BOOST = "boost",
+            K_BOOST_PEAK = "boostMax", K_READY_AT = "readyAt";
 
     /** TurboReady sends a heartbeat every 3 s; anything older means it is gone. */
     public static final long MAX_AGE_MS = 10_000L;
@@ -34,6 +36,13 @@ public final class TurboText {
         public final Integer cooldownSec;// seconds left, null = no countdown
         public final long timeMs;        // wall clock ms when produced
         public final boolean connected;  // live data (car or demo)
+        // Contract version 2, for the engine panel. Null = not sent (older TurboReady) or no data.
+        public Integer cooldownTotal;    // seconds the countdown started from
+        public Integer oil;              // °C
+        public Integer coolant;          // °C
+        public Integer boostCbar;        // boost now, bar × 100
+        public Integer boostPeakCbar;    // highest boost since engine start, bar × 100
+        public Integer readyAt;          // °C at which the shown temperature counts as warm
 
         public Payload(String state, int color, Integer temp, String source, String label,
                        Integer cooldownSec, long timeMs, boolean connected) {
@@ -60,9 +69,16 @@ public final class TurboText {
         Integer conn = asInt(g.get(K_CONNECTED));
         Object src = g.get(K_SOURCE);
         Object label = g.get(K_LABEL);
-        return new Payload((String) st, color == null ? 0 : color, asInt(g.get(K_TEMP)),
+        Payload p = new Payload((String) st, color == null ? 0 : color, asInt(g.get(K_TEMP)),
                 src instanceof String ? (String) src : null, label instanceof String ? (String) label : "",
                 asInt(g.get(K_COOLDOWN)), time == null ? 0L : time, conn != null && conn == 1);
+        p.cooldownTotal = asInt(g.get(K_COOLDOWN_TOTAL));
+        p.oil = asInt(g.get(K_OIL));
+        p.coolant = asInt(g.get(K_COOLANT));
+        p.boostCbar = asInt(g.get(K_BOOST));
+        p.boostPeakCbar = asInt(g.get(K_BOOST_PEAK));
+        p.readyAt = asInt(g.get(K_READY_AT));
+        return p;
     }
 
     /** Recent and worth showing. Old or missing data must leave the music app untouched. */

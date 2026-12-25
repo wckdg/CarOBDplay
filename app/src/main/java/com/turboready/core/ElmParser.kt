@@ -126,6 +126,10 @@ object Pids {
     const val RPM = 0x0C
     const val SPEED = 0x0D
     const val OIL = 0x5C
+    /** Intake manifold absolute pressure, kPa (1 byte, so at most 255 kPa ≈ 1.5 bar boost at sea level). */
+    const val MAP = 0x0B
+    /** Barometric (outside air) pressure, kPa. Boost = MAP − baro. */
+    const val BARO = 0x33
 
     fun bytesNeeded(pid: Int) = when (pid) {
         RPM -> 2
@@ -137,4 +141,5 @@ object Pids {
     fun rpm(b: IntArray) = (b[0] * 256 + b[1]) / 4
     fun speed(b: IntArray) = b[0]
     fun load(b: IntArray) = Math.round(b[0] * 100.0 / 255.0).toInt()
+    fun kpa(b: IntArray) = b[0]
 }

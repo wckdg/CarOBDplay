@@ -12,14 +12,31 @@ Song title
 The engine text comes first: the line is cut with "…" at the end, so a long artist list is cut instead
 of the engine state. Option **Engine text after the artist** brings back `Artist · 🟢 85 °C PUSH`.
 
+### Engine panel instead of the song picture
+
+While the engine warms up (EASY / ALMOST) and during the turbo cooldown, the song picture becomes an
+engine panel: a ring in the state colour (warm-up progress, or the countdown draining), the big oil
+temperature or countdown seconds, the state word, and a row with oil · coolant · boost (peak boost during
+the cooldown). Engine warm (PUSH) → the song picture is back.
+
+A **button in the media controls** (gauge icon ↔ note icon) switches picture ↔ panel by hand. The choice
+holds until the situation changes (engine warm, cooldown starts, engine off), then it is automatic again.
+In Android Auto it is next to the playback buttons (or in the "…" overflow if YouTube Music already uses
+the slots). Option **Engine panel automatically** off → the panel only shows by the button.
+
+Boost = intake manifold pressure (PID 0B) − outside pressure (PID 33). If the car does not answer PID 0B,
+the boost column shows "—".
+
 It shows in the media player of the notification shade, on the lock screen and in Android Auto / ZLink,
 not in the YouTube Music app's own player screen (the app draws that from its own data).
 
 - It does no OBD/Bluetooth work: it only reads TurboReady's local broadcast/provider ([DATA_CONTRACT.md](DATA_CONTRACT.md)).
 - No fresh data (TurboReady off, car off, data older than 10 s) → the metadata stays original.
-- It hooks the framework call `MediaSession.setMetadata`, which YouTube Music cannot obfuscate, so it does
-  not depend on the YouTube Music version. The original call stays, so Morphe's own patches still work.
-- Option **Test mode**: always adds `TurboReady TEST ✓`, without TurboReady. For the first check in the car.
+- It hooks the framework calls `MediaSession.setMetadata`, `setPlaybackState` and `setCallback`, which
+  YouTube Music cannot obfuscate, so it does not depend on the YouTube Music version. The original calls
+  stay, so Morphe's own patches still work.
+- Option **Test mode**: always adds `TurboReady TEST ✓` and a sample panel (68 °C, ALMOST), without
+  TurboReady. For the first check in the car.
 
 Code: [`morphe/`](../morphe) (patch in `patches/`, runtime code in `extensions/`).
 
@@ -59,4 +76,6 @@ Local build: `cd morphe && ./gradlew :patches:buildAndroid` → `morphe/patches/
 | Nothing added, test mode works | TurboReady not running, or installed **after** YouTube Music → reinstall the patched YouTube Music. `adb logcat -s TurboStatus` says `no permission`. |
 | Test mode text missing too | The patch was not selected, or Android Auto shows a cached card: disconnect/reconnect the phone. `adb logcat -s TurboStatus` must show `listening for TurboReady`. |
 | Text stays after the car is off | It disappears 11 s after TurboReady stops sending. |
+| No panel button | It only shows while TurboReady has fresh data. On the phone (Android 13+) the notification has room for 2 extra buttons; in Android Auto look in the "…" overflow. |
+| Boost shows "—" | The car does not answer PID 0B. Old TurboReady (before 2.3) does not send boost. |
 | Patching fails in the manager | Use the YouTube Music version Morphe suggests. Send the patch log. |

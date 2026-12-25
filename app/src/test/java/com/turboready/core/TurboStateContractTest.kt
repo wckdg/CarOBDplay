@@ -66,4 +66,25 @@ class TurboStateContractTest {
         assertEquals("Daft Punk", TurboSubtitle.withArtist("Daft Punk", null, now))
         assertNull(TurboSubtitle.withArtist(null, null, now))
     }
+
+    @Test fun panelDataV2() {
+        val snap = Snapshot(oilTemp = 84.6, coolantTemp = 88.2, mapKpa = 247, baroKpa = 98)
+        assertEquals(1.49, snap.boostBar!!, 0.001)
+        assertEquals(0.0, Snapshot(mapKpa = 97, baroKpa = 99).boostBar!!, 0.0) // never negative
+        assertEquals(0.01, Snapshot(mapKpa = 101).boostBar!!, 0.001)         // no PID 33: 100 kPa assumed
+        assertNull(Snapshot().boostBar)
+
+        val st = LiveState(status = ConnStatus.CONNECTED, snapshot = snap, displayTemp = 84.6, source = TempSource.OIL,
+            level = TempLevel.READY, boostPeakBar = 1.63)
+        val a = TurboPayload.from(st, 1, 2, 3, 4, Lang.EN, now, readyAt = 80)
+        assertEquals(85, a.oil); assertEquals(88, a.coolant)
+        assertEquals(150, a.boostCbar); assertEquals(160, a.boostPeakCbar); assertEquals(80, a.readyAt)
+        // round trip through the map, numbers or strings
+        val m = a.toMap()
+        assertEquals(a, TurboPayload.read { m[it] })
+        assertEquals(a, TurboPayload.read { m[it]?.toString() })
+        // version-1 producers: the new fields are simply absent
+        val v1 = m.filterKeys { it !in setOf("oil", "cool", "boost", "boostMax", "readyAt") }
+        assertNull(TurboPayload.read { v1[it] }!!.boostCbar)
+    }
 }

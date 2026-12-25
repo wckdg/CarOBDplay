@@ -35,7 +35,14 @@ data class Snapshot(
     val load: Int? = null,
     val oilFrom: String? = null,
     val t: Long = 0,
-)
+    /** Intake manifold absolute pressure (PID 0B), kPa. */
+    val mapKpa: Int? = null,
+    /** Outside air pressure (PID 33), kPa. */
+    val baroKpa: Int? = null,
+) {
+    /** Boost in bar (MAP − outside pressure), null without MAP. 100 kPa assumed when the car has no PID 33. */
+    val boostBar: Double? get() = mapKpa?.let { ((it - (baroKpa ?: 100)) / 100.0).coerceAtLeast(0.0) }
+}
 
 data class LiveState(
     val status: ConnStatus = ConnStatus.STOPPED,
@@ -48,6 +55,8 @@ data class LiveState(
     val loadScore: Double = 0.0,
     val adapterInfo: String = "",
     val oilInfo: String = "",
+    /** Highest boost since the engine was started (bar). Shown next to the cooldown: how hard the turbo worked. */
+    val boostPeakBar: Double? = null,
 )
 
 sealed interface EngineEvent {

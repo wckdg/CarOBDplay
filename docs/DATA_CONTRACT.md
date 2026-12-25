@@ -1,4 +1,4 @@
-# TurboReady → other apps: data contract (v1)
+# TurboReady → other apps: data contract (v2)
 
 TurboReady shares the live engine state with other apps on the same phone. Main consumer: the
 **YT Music patch** that adds the state to the song subtitle on the Android Auto media card.
@@ -32,7 +32,7 @@ reinstalled from scratch, reinstall the consumer too. Updates are fine.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `v` | int | contract version (1) |
+| `v` | int | contract version (2; v1 had no keys below `conn`) |
 | `state` | string | `UNKNOWN`, `COLD`, `WARM`, `READY`, `COOLDOWN`, `DONE` |
 | `color` | int | ARGB of the state colour (default red / orange / green / blue) |
 | `temp` | int? | °C, absent = no data |
@@ -42,6 +42,11 @@ reinstalled from scratch, reinstall the consumer too. Updates are fine.
 | `cdTotal` | int? | cooldown length |
 | `ts` | long | wall-clock ms when produced |
 | `conn` | int | 1 = live data (car or demo) |
+| `oil` | int? | oil °C (v2) |
+| `cool` | int? | coolant °C (v2) |
+| `boost` | int? | boost now, centibar = bar × 100, 0.1 bar steps (v2) |
+| `boostMax` | int? | highest boost since engine start, centibar (v2) |
+| `readyAt` | int? | °C at which `temp` counts as warm, for a warm-up gauge (v2) |
 
 ## Rules for consumers
 - Use data only if `TurboPayload.usable(now)`: connected, state not `UNKNOWN`, `ts` at most **10 s** old.

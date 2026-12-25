@@ -17,7 +17,7 @@ object TurboStateContract {
     const val URI = "content://$AUTHORITY/$PATH"
     const val ACTION = "com.turboready.action.STATE"
     const val PERMISSION = "com.turboready.permission.READ_STATE"
-    const val VERSION = 1
+    const val VERSION = 2
 
     // keys (cursor columns and broadcast extras)
     const val K_VERSION = "v"
@@ -30,8 +30,15 @@ object TurboStateContract {
     const val K_COOLDOWN_TOTAL = "cdTotal"
     const val K_TIME = "ts"              // wall-clock ms when produced; consumers drop data older than MAX_AGE_MS
     const val K_CONNECTED = "conn"       // 1 = live data (car or demo)
+    // version 2 (the engine panel): absent = no data
+    const val K_OIL = "oil"              // oil °C, int
+    const val K_COOLANT = "cool"         // coolant °C, int
+    const val K_BOOST = "boost"          // boost now, centibar (bar × 100), int
+    const val K_BOOST_PEAK = "boostMax"  // highest boost since engine start, centibar
+    const val K_READY_AT = "readyAt"     // °C at which the shown temperature counts as warm (warm-up ring)
 
-    val COLUMNS = arrayOf(K_VERSION, K_STATE, K_COLOR, K_TEMP, K_SOURCE, K_LABEL, K_COOLDOWN, K_COOLDOWN_TOTAL, K_TIME, K_CONNECTED)
+    val COLUMNS = arrayOf(K_VERSION, K_STATE, K_COLOR, K_TEMP, K_SOURCE, K_LABEL, K_COOLDOWN, K_COOLDOWN_TOTAL, K_TIME, K_CONNECTED,
+        K_OIL, K_COOLANT, K_BOOST, K_BOOST_PEAK, K_READY_AT)
 
     /** Producer sends a heartbeat every few seconds; anything older means TurboReady is gone. */
     const val MAX_AGE_MS = 10_000L
@@ -51,6 +58,11 @@ data class TurboPayload(
     val timeMs: Long,
     val connected: Boolean,
     val version: Int = TurboStateContract.VERSION,
+    val oil: Int? = null,
+    val coolant: Int? = null,
+    val boostCbar: Int? = null,
+    val boostPeakCbar: Int? = null,
+    val readyAt: Int? = null,
 ) {
     /** True when the data is recent and worth showing. Old / missing data must leave the music app untouched. */
     fun usable(nowMs: Long): Boolean =
@@ -70,6 +82,11 @@ data class TurboPayload(
         TurboStateContract.K_COOLDOWN_TOTAL to cooldownTotal,
         TurboStateContract.K_TIME to timeMs,
         TurboStateContract.K_CONNECTED to if (connected) 1 else 0,
+        TurboStateContract.K_OIL to oil,
+        TurboStateContract.K_COOLANT to coolant,
+        TurboStateContract.K_BOOST to boostCbar,
+        TurboStateContract.K_BOOST_PEAK to boostPeakCbar,
+        TurboStateContract.K_READY_AT to readyAt,
     )
 
     companion object {
@@ -90,6 +107,11 @@ data class TurboPayload(
                 timeMs = long(TurboStateContract.K_TIME) ?: 0L,
                 connected = int(TurboStateContract.K_CONNECTED) == 1,
                 version = int(TurboStateContract.K_VERSION) ?: 0,
+                oil = int(TurboStateContract.K_OIL),
+                coolant = int(TurboStateContract.K_COOLANT),
+                boostCbar = int(TurboStateContract.K_BOOST),
+                boostPeakCbar = int(TurboStateContract.K_BOOST_PEAK),
+                readyAt = int(TurboStateContract.K_READY_AT),
             )
         }
 
