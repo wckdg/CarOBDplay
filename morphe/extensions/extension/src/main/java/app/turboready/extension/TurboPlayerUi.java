@@ -234,22 +234,75 @@ final class TurboPlayerUi implements Application.ActivityLifecycleCallbacks {
             ownCorners = !host.getClipToOutline();
             boolean newChip = p != null;
             boolean newPanel = p != null && wantPanel;
-            boolean dirty = newChip != chip || newPanel != showPanel;
-            chip = newChip;
-            showPanel = newPanel;
+            boolean dirty = false;
             if (newPanel) {
+                // Ready before a flip starts, so the back side is drawn at once.
                 int px = Math.max(1, Math.min(getBounds().width(), getBounds().height()));
                 String key = keyOf(p) + '@' + px;
                 long now = SystemClock.elapsedRealtime();
                 boolean stateChange = panelKey == null || !panelKey.startsWith(p.state + '|' + p.cooldownSec + '|');
-                if (!key.equals(panelKey) && (stateChange || now - renderedAt >= MIN_RENDER_MS)) {
+                if (!key.equals(panelKey) && (stateChange || now - renderedAt >= MIN_RENDER_MS || newPanel != showPanel)) {
                     panel = TurboPanel.render(p, Math.min(px, 1440), false);
                     panelKey = key;
                     renderedAt = now;
                     dirty = true;
                 }
             }
+            // The flip picks up the newest choice when it lands. A flip cut short (view removed,
+            // animation cancelled) never lands: after 1 s it no longer counts.
+            if (flipping && SystemClock.elapsedRealtime() - flipStartedAt < 1_000L) return;
+            flipping = false;
+            if (newPanel != showPanel && chip && newChip && host.isShown()) {
+                flip(host, newPanel);
+                return;
+            }
+            dirty |= newChip != chip || newPanel != showPanel;
+            chip = newChip;
+            showPanel = newPanel;
             if (dirty) invalidateSelf();
+        }
+
+        private boolean flipping;
+        private long flipStartedAt;
+
+        /**
+         * Coin flip between song picture and engine panel: the picture turns to its edge, the other
+         * side is put in place, and it turns back flat. The switch on top turns with it.
+         */
+        private void flip(final View host, final boolean toPanel) {
+            flipping = true;
+            flipStartedAt = SystemClock.elapsedRealtime();
+            final float startRotation = host.getRotationY();
+            host.setCameraDistance(12000 * density);
+            final float dir = toPanel ? 1f : -1f;
+            host.animate().cancel();
+            host.animate()
+                    .rotationY(startRotation + 90f * dir)
+                    .scaleX(0.94f).scaleY(0.94f)
+                    .setDuration(170)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            showPanel = toPanel;
+                            invalidateSelf();
+                            host.setRotationY(startRotation - 90f * dir);
+                            host.animate()
+                                    .rotationY(startRotation)
+                                    .scaleX(1f).scaleY(1f)
+                                    .setDuration(230)
+                                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                                    .withEndAction(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            flipping = false;
+                                            changed();   // a change during the flip
+                                        }
+                                    })
+                                    .start();
+                        }
+                    })
+                    .start();
         }
 
         private static String keyOf(TurboText.Payload p) {
