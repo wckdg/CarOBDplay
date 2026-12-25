@@ -1,4 +1,4 @@
-# TurboReady
+# CarOBDplay · TurboReady
 
 Engine warm-up and turbo-cooldown monitor for a **BMW E92 330d xDrive (N57D30A, 2010 LCI, D-CAN)**,
 works with any OBD2 car and an ELM327-compatible adapter.
