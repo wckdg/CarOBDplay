@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -28,3 +28,15 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             probe/build/outputs/apk/debug/probe-debug.apk
+      # On main: put the APKs into the release app-v<versionName> (download from the Releases page).
+      - name: Publish APKs to release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/TurboReady-$v.apk"
+          cp probe/build/outputs/apk/debug/probe-debug.apk out/TurboReady-Probe.apk
+          gh release view "app-v$v" >/dev/null 2>&1 || gh release create "app-v$v" --title "TurboReady $v" --notes "Phone app (TurboReady) and the Probe test app. Install TurboReady first." --target "${{ github.sha }}"
+          gh release upload "app-v$v" out/*.apk --clobber
