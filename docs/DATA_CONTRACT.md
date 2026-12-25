@@ -47,10 +47,11 @@ reinstalled from scratch, reinstall the consumer too. Updates are fine.
 - Use data only if `TurboPayload.usable(now)`: connected, state not `UNKNOWN`, `ts` at most **10 s** old.
 - Otherwise **change nothing**. Music must behave exactly as without TurboReady.
 - Text format: `TurboSubtitle.withArtist(artist, payload, now)`:
-  - `Artist · 🟢 85 °C PUSH`
-  - `Artist · 🔵 92 °C PUSH · TURBO 45 s`
-  - `Artist · 🔵 SAFE TO SWITCH OFF`
-  - `Artist · 🟠 H2O 75 °C ALMOST` (coolant)
+  - `🟢 85 °C PUSH · Artist`
+  - `🔵 TURBO 45 s · 92 °C · Artist`
+  - `🔵 SAFE TO SWITCH OFF · Artist`
+  - `🟠 H2O 75 °C ALMOST · Artist` (coolant)
+  - Engine text first: the line is cut with "…" at the end, so long artist lists are cut, not the engine state.
 
 ## Testing without the patch
 Install **TurboReady Probe** (`probe/`). It reads the data exactly like the patch and shows the subtitle preview.

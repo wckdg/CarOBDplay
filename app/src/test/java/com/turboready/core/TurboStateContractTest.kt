@@ -44,20 +44,23 @@ class TurboStateContractTest {
 
     @Test fun subtitleSlovak() {
         val ready = p(live(85.0, TempLevel.READY))
-        assertEquals("Daft Punk · 🟢 85 °C ŠLIAP", TurboSubtitle.withArtist("Daft Punk", ready, now))
+        assertEquals("🟢 85 °C ŠLIAP · Daft Punk", TurboSubtitle.withArtist("Daft Punk", ready, now))
         val cold = p(live(42.0, TempLevel.COLD))
-        assertEquals("Daft Punk · 🔴 42 °C JEMNE", TurboSubtitle.withArtist("Daft Punk", cold, now))
+        assertEquals("🔴 42 °C JEMNE · Daft Punk", TurboSubtitle.withArtist("Daft Punk", cold, now))
         val cd = p(live(92.0, TempLevel.READY, CooldownState.Running(45, 60, 0.7)))
-        assertEquals("Daft Punk · 🔵 92 °C ŠLIAP · TURBO 45 s", TurboSubtitle.withArtist("Daft Punk", cd, now))
+        assertEquals("🔵 TURBO 45 s · 92 °C · Daft Punk", TurboSubtitle.withArtist("Daft Punk", cd, now))
         val done = p(live(92.0, TempLevel.READY, CooldownState.Done(1)))
-        assertEquals("Daft Punk · 🔵 MÔŽEŠ VYPNÚŤ", TurboSubtitle.withArtist("Daft Punk", done, now))
+        assertEquals("🔵 MÔŽEŠ VYPNÚŤ · Daft Punk", TurboSubtitle.withArtist("Daft Punk", done, now))
         val water = p(live(75.0, TempLevel.WARM, src = TempSource.COOLANT))
-        assertEquals("Daft Punk · 🟠 H2O 75 °C SKORO", TurboSubtitle.withArtist("Daft Punk", water, now))
+        assertEquals("🟠 H2O 75 °C SKORO · Daft Punk", TurboSubtitle.withArtist("Daft Punk", water, now))
     }
 
     @Test fun subtitleEnglishAndFallbacks() {
         val ready = p(live(85.0, TempLevel.READY), Lang.EN)
         assertEquals("🟢 85 °C PUSH", TurboSubtitle.withArtist("", ready, now))
+        // old order on request, long artist lists keep the engine part in front
+        assertEquals("Daft Punk · 🟢 85 °C PUSH", TurboSubtitle.withArtist("Daft Punk", ready, now, engineFirst = false))
+        assertEquals("🟢 85 °C PUSH · A, B, C & D", TurboSubtitle.withArtist("A, B, C & D", ready, now))
         // stale or missing data -> music untouched
         assertEquals("Daft Punk", TurboSubtitle.withArtist("Daft Punk", ready, now + 60_000))
         assertEquals("Daft Punk", TurboSubtitle.withArtist("Daft Punk", null, now))

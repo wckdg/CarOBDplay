@@ -81,21 +81,25 @@ public final class TurboText {
         return "";
     }
 
-    /** Engine part only, e.g. "🟢 85 °C PUSH · TURBO 45 s", or null when nothing should be shown. */
+    /** Engine part only, e.g. "🟢 85 °C PUSH" or "🔵 TURBO 45 s · 93 °C", or null when nothing should be shown. */
     public static String engine(Payload p, long nowMs) {
         if (!usable(p, nowMs)) return null;
         if ("DONE".equals(p.state)) return dot(p.state) + " " + p.label;
         if (p.temp == null) return null;
         String src = "COOL".equals(p.source) ? "H2O " : "";
-        String base = (dot(p.state) + " " + src + p.temp + " °C " + p.label).trim();
-        return p.cooldownSec != null ? base + " · TURBO " + p.cooldownSec + " s" : base;
+        // The countdown leads during cooldown: the line is cut with "…" when it is too long.
+        if (p.cooldownSec != null) return dot(p.state) + " TURBO " + p.cooldownSec + " s · " + src + p.temp + " °C";
+        return (dot(p.state) + " " + src + p.temp + " °C " + p.label).trim();
     }
 
-    /** "Artist · engine", or the artist unchanged when there is nothing to show. */
-    public static CharSequence withArtist(CharSequence artist, String engine) {
+    /**
+     * "engine · artist" (engineFirst, the default: a long artist list is cut, not the engine state),
+     * or "artist · engine". The artist unchanged when there is nothing to show.
+     */
+    public static CharSequence withArtist(CharSequence artist, String engine, boolean engineFirst) {
         if (engine == null) return artist;
         if (artist == null || artist.toString().trim().isEmpty()) return engine;
-        return artist + " · " + engine;
+        return engineFirst ? engine + " · " + artist : artist + " · " + engine;
     }
 
     private static Integer asInt(Object o) {

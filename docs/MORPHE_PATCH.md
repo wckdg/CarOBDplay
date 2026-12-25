@@ -5,8 +5,15 @@ song. Android Auto and the media notification show it, and the player itself sta
 
 ```
 Song title
-Artist · 🟢 85 °C PUSH · TURBO 45 s
+🟢 85 °C PUSH · Artist
+🔵 TURBO 45 s · 93 °C · Artist      (turbo cooldown)
 ```
+
+The engine text comes first: the line is cut with "…" at the end, so a long artist list is cut instead
+of the engine state. Option **Engine text after the artist** brings back `Artist · 🟢 85 °C PUSH`.
+
+It shows in the media player of the notification shade, on the lock screen and in Android Auto / ZLink,
+not in the YouTube Music app's own player screen (the app draws that from its own data).
 
 - It does no OBD/Bluetooth work: it only reads TurboReady's local broadcast/provider ([DATA_CONTRACT.md](DATA_CONTRACT.md)).
 - No fresh data (TurboReady off, car off, data older than 10 s) → the metadata stays original.
@@ -28,8 +35,8 @@ Code: [`morphe/`](../morphe) (patch in `patches/`, runtime code in `extensions/`
    First time: open its settings and turn on **Test mode**.
 5. Install, sign in through MicroG as before.
 6. Check:
-   - Test mode: play a song. The notification shows `Artist · TurboReady TEST ✓`, and so does Android Auto.
-   - Normal mode: TurboReady **Running** + **Demo mode** → `Artist · 🟢 85 °C PUSH` within a few seconds.
+   - Test mode: play a song. The notification shows `TurboReady TEST ✓ · Artist`, and so does Android Auto.
+   - Normal mode: TurboReady **Running** + **Demo mode** → `🟢 85 °C PUSH · Artist` within a few seconds.
 
 ## After a YouTube Music update
 

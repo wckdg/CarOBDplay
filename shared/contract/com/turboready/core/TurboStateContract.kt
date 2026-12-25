@@ -97,10 +97,12 @@ data class TurboPayload(
 }
 
 /**
- * Text that the patch puts into the media subtitle shown by Android Auto, e.g.
- *   "Daft Punk · 🟢 85 °C ŠLIAP"
- *   "Daft Punk · 🟢 85 °C ŠLIAP · TURBO 45 s"
- *   "Daft Punk · 🔵 MÔŽEŠ VYPNÚŤ"
+ * Text that the patch puts into the artist line shown by Android Auto, e.g.
+ *   "🟢 85 °C PUSH · Daft Punk"
+ *   "🔵 TURBO 45 s · 93 °C · Daft Punk"
+ *   "🔵 SAFE TO SWITCH OFF · Daft Punk"
+ * The engine text comes FIRST: the line is cut with "…" when it is too long, and a long artist list
+ * must not push the engine state out of view. During cooldown the countdown leads for the same reason.
  * The coloured circle carries the state colour, because Android Auto draws text in one colour only.
  * Coolant instead of oil is marked "H2O". Unusable data -> the artist unchanged.
  */
@@ -113,18 +115,23 @@ object TurboSubtitle {
         TurboPublicState.UNKNOWN -> ""
     }
 
-    /** Only the engine part ("🟢 85 °C ŠLIAP · TURBO 45 s"), or null when nothing should be shown. */
+    /** Only the engine part ("🟢 85 °C PUSH" or "🔵 TURBO 45 s · 93 °C"), or null when nothing should be shown. */
     fun engine(p: TurboPayload?, nowMs: Long): String? {
         if (p == null || !p.usable(nowMs)) return null
         if (p.state == TurboPublicState.DONE) return "${dot(p.state)} ${p.label}"
         val t = p.temp ?: return null
         val src = if (p.source == "COOL") "H2O " else ""
-        val base = "${dot(p.state)} $src$t °C ${p.label}".trimEnd()
-        return if (p.cooldownSec != null) "$base · TURBO ${p.cooldownSec} s" else base
+        if (p.cooldownSec != null) return "${dot(p.state)} TURBO ${p.cooldownSec} s · $src$t °C"
+        return "${dot(p.state)} $src$t °C ${p.label}".trimEnd()
     }
 
-    fun withArtist(artist: CharSequence?, p: TurboPayload?, nowMs: Long): CharSequence? {
+    /** "engine · artist" (default), or "artist · engine" with [engineFirst] = false. */
+    fun withArtist(artist: CharSequence?, p: TurboPayload?, nowMs: Long, engineFirst: Boolean = true): CharSequence? {
         val e = engine(p, nowMs) ?: return artist
-        return if (artist.isNullOrBlank()) e else "$artist · $e"
+        return when {
+            artist.isNullOrBlank() -> e
+            engineFirst -> "$e · $artist"
+            else -> "$artist · $e"
+        }
     }
 }

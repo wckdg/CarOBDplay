@@ -15,7 +15,8 @@ import app.turboready.patches.music.Constants.TURBOREADY_PERMISSION
 
 /**
  * Shows the engine state from the TurboReady app in the artist line of the song, as Android Auto
- * and the media notification show it: "Artist · 🟢 85 °C PUSH · TURBO 45 s".
+ * and the media notification show it: "🟢 85 °C PUSH · Artist", during cooldown "🔵 TURBO 45 s · 93 °C · Artist".
+ * The engine text comes first, so a long artist list is cut with "…" instead of the engine state.
  *
  * The patch does no OBD or Bluetooth work. It only reads TurboReady's broadcast/ContentProvider.
  * Without fresh data (TurboReady off, car off, data older than 10 s) the metadata stays original.
@@ -38,6 +39,15 @@ val turboStatusPatch = patch(
         title = "Test mode",
         description = "Always adds the fixed text \"TurboReady TEST\" to the artist line, without TurboReady. " +
             "Use it once to check that the patch shows up in Android Auto, then patch again without it.",
+        required = true
+    )
+
+    val engineAfterArtist by booleanOption(
+        key = "engineAfterArtist",
+        default = false,
+        title = "Engine text after the artist",
+        description = "Shows \"Artist · 🟢 85 °C PUSH\" instead of \"🟢 85 °C PUSH · Artist\". " +
+            "Long artist names then hide the engine state, because the line is cut at the end.",
         required = true
     )
 
@@ -67,6 +77,7 @@ val turboStatusPatch = patch(
 
         // 2. Test mode: the extension asks isTestMode(), which returns false unless this option is on.
         if (testMode == true) TestModeFingerprint.method.returnEarly(true)
+        if (engineAfterArtist == true) EngineAfterArtistFingerprint.method.returnEarly(true)
 
         // 3. Before every MediaSession.setMetadata(metadata) call of the app:
         //        TurboStatus.onSession(session)

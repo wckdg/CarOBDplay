@@ -24,6 +24,14 @@ internal object SetMetadataCallFingerprint : Fingerprint(
     }
 )
 
+/** TurboStatus.isEngineAfterArtist(), switched to true by the option "Engine text after the artist". */
+internal object EngineAfterArtistFingerprint : Fingerprint(
+    definingClass = EXTENSION_CLASS,
+    name = "isEngineAfterArtist",
+    returnType = "Z",
+    parameters = listOf()
+)
+
 /** TurboStatus.isTestMode(), switched to true by the "Test mode" option. */
 internal object TestModeFingerprint : Fingerprint(
     definingClass = EXTENSION_CLASS,

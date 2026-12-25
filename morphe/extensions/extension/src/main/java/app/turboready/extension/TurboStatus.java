@@ -61,6 +61,11 @@ public final class TurboStatus {
         return false;
     }
 
+    /** Replaced by the patch to return true when the option "Engine text after the artist" is on. */
+    public static boolean isEngineAfterArtist() {
+        return false;
+    }
+
     /** Injection point: the session the app is about to set metadata on. */
     public static void onSession(MediaSession s) {
         if (s == null) return;
@@ -102,15 +107,15 @@ public final class TurboStatus {
         appliedAt = SystemClock.elapsedRealtime();
     }
 
-    /** Copy of [m] with the engine text after the artist (and display subtitle, if the app sets one). */
+    /** Copy of [m] with the engine text in the artist line (and display subtitle, if the app sets one). */
     private static MediaMetadata withEngine(MediaMetadata m, String engine) {
         if (engine == null) return m;
         MediaMetadata.Builder b = new MediaMetadata.Builder(m);
         CharSequence artist = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
-        b.putText(MediaMetadata.METADATA_KEY_ARTIST, TurboText.withArtist(artist, engine));
+        b.putText(MediaMetadata.METADATA_KEY_ARTIST, TurboText.withArtist(artist, engine, !isEngineAfterArtist()));
         CharSequence subtitle = m.getText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         if (subtitle != null) {
-            b.putText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, TurboText.withArtist(subtitle, engine));
+            b.putText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, TurboText.withArtist(subtitle, engine, !isEngineAfterArtist()));
         }
         return b.build();
     }
