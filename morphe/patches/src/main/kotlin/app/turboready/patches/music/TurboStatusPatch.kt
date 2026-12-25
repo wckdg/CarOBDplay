@@ -3,6 +3,7 @@ package app.turboready.patches.music
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.booleanOption
+import app.morphe.patcher.patch.mutableClassDefByOrNull
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
@@ -68,8 +69,15 @@ val turboStatusPatch = patch(
     execute {
         // 1. Manifest: hold TurboReady's permission (needed to receive its broadcast and read its
         //    provider) and declare the provider as visible (Android 11+ package visibility).
+        var applicationClass: String? = null
         document("AndroidManifest.xml").use { doc ->
             val manifest = doc.documentElement
+            (doc.getElementsByTagName("application").item(0) as? org.w3c.dom.Element)
+                ?.getAttribute("android:name")?.takeIf { it.isNotEmpty() }
+                ?.let { name ->
+                    val full = if (name.startsWith(".")) manifest.getAttribute("package") + name else name
+                    applicationClass = "L" + full.replace('.', '/') + ";"
+                }
 
             manifest.insertBefore(
                 doc.createElement("uses-permission").apply {
@@ -142,7 +150,27 @@ val turboStatusPatch = patch(
             }
         }
 
-        // 6. Button icons (white vectors, shown by Android Auto and the notification). Without them the
+        // 6. In-app player (panel over the song picture, Song | Engine switch): the extension needs the
+        //    activities, so it starts in Application.onCreate (the class named in the manifest, or the
+        //    nearest superclass in the app that has onCreate).
+        var type = applicationClass
+        var hooked = false
+        while (type != null && !hooked) {
+            val cls = mutableClassDefByOrNull(type) ?: break
+            val onCreate = cls.methods.firstOrNull { it.name == "onCreate" && it.parameterTypes.isEmpty() && it.implementation != null }
+            if (onCreate != null) {
+                onCreate.addInstructions(
+                    0,
+                    "invoke-static/range { p0 .. p0 }, $EXTENSION_CLASS->onApplication(Landroid/app/Application;)V"
+                )
+                hooked = true
+            } else {
+                type = cls.superclass
+            }
+        }
+        if (!hooked) println("TurboReady: no Application.onCreate found, the in-app player panel is not added")
+
+        // 7. Button icons (white vectors, shown by Android Auto and the notification). Without them the
         //    extension falls back to system icons, so a failure here only changes the look.
         ICONS.forEach { (name, path) ->
             resourceFile("res/drawable/$name.xml", false).apply {

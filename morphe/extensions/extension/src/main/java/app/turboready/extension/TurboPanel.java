@@ -34,11 +34,17 @@ final class TurboPanel {
     private TurboPanel() {
     }
 
-    /** A new bitmap for [p], which must be usable. */
+    /** A new SIZE × SIZE bitmap for [p], which must be usable. */
     static Bitmap render(TurboText.Payload p) {
-        Bitmap bmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        return render(p, SIZE);
+    }
+
+    /** A new [px] × [px] bitmap (the in-app player cover is bigger than the Android Auto card). */
+    static Bitmap render(TurboText.Payload p, int px) {
+        Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         c.drawColor(BG);
+        c.scale(px / (float) SIZE, px / (float) SIZE);
         int accent = p.color != 0 ? (p.color | 0xFF000000) : 0xFF2E9D3A;
 
         float cx = SIZE / 2f, cy = 232f, r = 156f;

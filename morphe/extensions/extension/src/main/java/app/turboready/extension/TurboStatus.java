@@ -102,6 +102,15 @@ public final class TurboStatus {
 
     // ============================================================================ injection points
 
+    /** Start of the app (Application.onCreate): the in-app player part needs the activities. */
+    public static void onApplication(android.app.Application app) {
+        try {
+            TurboPlayerUi.install(app);
+        } catch (Throwable t) {
+            Log.e(TAG, "player UI install failed", t);
+        }
+    }
+
     /** The session the app is about to change. */
     public static void onSession(MediaSession s) {
         if (s == null) return;
@@ -296,6 +305,7 @@ public final class TurboStatus {
             payload = p;
         }
         refresh(false);
+        TurboPlayerUi.changed();
     }
 
     /** The button was pressed (any thread): switch picture <-> panel. */
@@ -303,16 +313,36 @@ public final class TurboStatus {
         MAIN.post(new Runnable() {
             @Override
             public void run() {
-                synchronized (LOCK) {
-                    TurboText.Payload p = current();
-                    if (p == null) return;
-                    boolean shown = appliedPanel;
-                    manual = !shown;
-                    manualFor = autoPanel(p);
-                }
-                refresh(true);
+                select(null);
             }
         });
+    }
+
+    /** Main thread. [panel] null = the other one, else show the panel (true) or the picture (false). */
+    static void select(Boolean panel) {
+        synchronized (LOCK) {
+            TurboText.Payload p = current();
+            if (p == null) return;
+            boolean shown = snapshot(false).panel;
+            boolean want = panel == null ? !shown : panel;
+            if (want == shown) return;
+            manual = want;
+            manualFor = autoPanel(p);
+        }
+        refresh(true);
+    }
+
+    /** For the in-app player: the state to show (null = nothing) and whether the panel is chosen. */
+    static TurboText.Payload uiPayload() {
+        synchronized (LOCK) {
+            return current();
+        }
+    }
+
+    static boolean uiPanel() {
+        synchronized (LOCK) {
+            return snapshot(false).panel;
+        }
     }
 
     /**
@@ -327,8 +357,8 @@ public final class TurboStatus {
         PlaybackState outState = null;
         synchronized (LOCK) {
             s = session.get();
-            if (s == null) return;
             View v = snapshot(false);
+            if (s == null) return;
 
             if (original != null) {
                 boolean textChanged = !equal(v.engine, appliedEngine);
@@ -357,6 +387,7 @@ public final class TurboStatus {
             Log.w(TAG, "session update failed", t);
         }
         scheduleStaleCheck();
+        TurboPlayerUi.changed();
     }
 
     /** If TurboReady goes silent (killed, phone left the car), go back to the original after MAX_AGE_MS. */
@@ -387,7 +418,7 @@ public final class TurboStatus {
     // ============================================================================ TurboReady link
 
     /** Registers the TurboReady receiver once, and reads the current state from its provider. */
-    private static void start() {
+    static void start() {
         synchronized (LOCK) {
             if (started) return;
             started = true;
