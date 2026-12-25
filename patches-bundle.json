@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-25T15:21:38",
-  "description": "TurboReady patches 1.0.3: engine state in the YouTube Music artist line (Android Auto).",
-  "download_url": "https://github.com/wckdg/CarOBDplay/releases/download/patches-v1.0.3/patches-1.0.3.mpp",
+  "created_at": "2026-12-25T15:55:23",
+  "description": "TurboReady patches 1.0.4: engine state in the YouTube Music artist line (Android Auto).",
+  "download_url": "https://github.com/wckdg/CarOBDplay/releases/download/patches-v1.0.4/patches-1.0.4.mpp",
   "signature_download_url": "",
-  "version": "1.0.3"
+  "version": "1.0.4"
 }
