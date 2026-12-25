@@ -3,6 +3,7 @@ name: Build
 
 on:
   push:
+    paths-ignore: ["morphe/**", "patches-bundle.json", ".github/workflows/patches.yml"]
   pull_request:
   workflow_dispatch:
 

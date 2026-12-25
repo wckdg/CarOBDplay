@@ -1,0 +1,55 @@
+# YouTube Music patch (Morphe)
+
+The patch **TurboReady engine status** adds the engine state from TurboReady to the artist line of the
+song. Android Auto and the media notification show it, and the player itself stays as it is:
+
+```
+Song title
+Artist · 🟢 85 °C ŠLIAP · TURBO 45 s
+```
+
+- It does no OBD/Bluetooth work: it only reads TurboReady's local broadcast/provider ([DATA_CONTRACT.md](DATA_CONTRACT.md)).
+- No fresh data (TurboReady off, car off, data older than 10 s) → the metadata stays original.
+- It hooks the framework call `MediaSession.setMetadata`, which YouTube Music cannot obfuscate, so it does
+  not depend on the YouTube Music version. The original call stays, so Morphe's own patches still work.
+- Option **Test mode**: always adds `TurboReady TEST ✓`, without TurboReady. For the first check in the car.
+
+Code: [`morphe/`](../morphe) (patch in `patches/`, runtime code in `extensions/`).
+
+## Install
+
+1. Install **Morphe Manager** (github.com/MorpheApp/morphe-manager, releases). Uninstall the old patched
+   YouTube Music first: a different manager signs with a different key. Downloads and RVX settings are lost.
+2. Install **TurboReady** first. Its permission is only granted to apps installed after it.
+3. Morphe Manager → **Sources** → **Add** → `https://github.com/wckdg/CarOBDplay`.
+   Keep the **Morphe Patches** source enabled too.
+4. Patch **YouTube Music** with the version Morphe suggests. Keep Morphe's defaults (MicroG support,
+   Android Auto, …) and turn on **TurboReady engine status** from the TurboReady source.
+   First time: open its settings and turn on **Test mode**.
+5. Install, sign in through MicroG as before.
+6. Check:
+   - Test mode: play a song. The notification shows `Artist · TurboReady TEST ✓`, and so does Android Auto.
+   - Normal mode: TurboReady **Running** + **Demo mode** → `Artist · 🟢 85 °C ŠLIAP` within a few seconds.
+
+## After a YouTube Music update
+
+Morphe Manager → YouTube Music → **Patch** again (sources update by themselves). Nothing to do in this repo,
+unless Morphe's own patches stop supporting the new version.
+
+## Release (maintainer)
+
+Every push to `main` that changes `morphe/` runs `.github/workflows/patches.yml`:
+build → GitHub release `patches-v1.0.N` with `patches-1.0.N.mpp` → `patches-bundle.json` updated on `main`.
+Morphe Manager reads that file and offers the update. Manual run: Actions → Patches → Run workflow.
+
+Local build: `cd morphe && ./gradlew :patches:buildAndroid` → `morphe/patches/build/libs/patches-*.mpp`
+(apply it with Morphe Desktop/CLI for testing).
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Nothing added, test mode works | TurboReady not running, or installed **after** YouTube Music → reinstall the patched YouTube Music. `adb logcat -s TurboStatus` says `no permission`. |
+| Test mode text missing too | The patch was not selected, or Android Auto shows a cached card: disconnect/reconnect the phone. `adb logcat -s TurboStatus` must show `listening for TurboReady`. |
+| Text stays after the car is off | It disappears 11 s after TurboReady stops sending. |
+| Patching fails in the manager | Use the YouTube Music version Morphe suggests. Send the patch log. |

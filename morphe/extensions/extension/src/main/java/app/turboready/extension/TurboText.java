@@ -1,0 +1,122 @@
+package app.turboready.extension;
+
+/**
+ * Java port of the TurboReady data contract and subtitle format
+ * (shared/contract/com/turboready/core/TurboStateContract.kt in this repo). Keep both in sync.
+ *
+ * Pure Java without Android classes, so it can be tested on the JVM. Kotlin is not used in the
+ * extension on purpose: YouTube Music ships its own (shrunk) Kotlin classes, and the patcher would
+ * keep those instead of ours.
+ */
+public final class TurboText {
+    // Keys of the broadcast extras and provider columns.
+    public static final String ACTION = "com.turboready.action.STATE";
+    public static final String PERMISSION = "com.turboready.permission.READ_STATE";
+    public static final String URI = "content://com.turboready.state/current";
+    static final String K_STATE = "state", K_COLOR = "color", K_TEMP = "temp", K_SOURCE = "src",
+            K_LABEL = "label", K_COOLDOWN = "cd", K_TIME = "ts", K_CONNECTED = "conn";
+
+    /** TurboReady sends a heartbeat every 3 s; anything older means it is gone. */
+    public static final long MAX_AGE_MS = 10_000L;
+
+    /** Reads one raw value by key (broadcast extra or cursor column), null when absent. */
+    public interface Getter {
+        Object get(String key);
+    }
+
+    /** One state message from TurboReady. */
+    public static final class Payload {
+        public final String state;       // UNKNOWN, COLD, WARM, READY, COOLDOWN, DONE
+        public final int color;          // ARGB colour of the state
+        public final Integer temp;       // °C, null = no data
+        public final String source;      // "OIL" or "COOL"
+        public final String label;       // JEMNE / SKORO / ŠLIAP / MÔŽEŠ VYPNÚŤ ... (already localised)
+        public final Integer cooldownSec;// seconds left, null = no countdown
+        public final long timeMs;        // wall clock ms when produced
+        public final boolean connected;  // live data (car or demo)
+
+        public Payload(String state, int color, Integer temp, String source, String label,
+                       Integer cooldownSec, long timeMs, boolean connected) {
+            this.state = state;
+            this.color = color;
+            this.temp = temp;
+            this.source = source;
+            this.label = label == null ? "" : label;
+            this.cooldownSec = cooldownSec;
+            this.timeMs = timeMs;
+            this.connected = connected;
+        }
+    }
+
+    private TurboText() {
+    }
+
+    /** Tolerant reader: numbers may arrive as numbers or strings. Null when there is no state. */
+    public static Payload read(Getter g) {
+        Object st = g.get(K_STATE);
+        if (!(st instanceof String)) return null;
+        Integer color = asInt(g.get(K_COLOR));
+        Long time = asLong(g.get(K_TIME));
+        Integer conn = asInt(g.get(K_CONNECTED));
+        Object src = g.get(K_SOURCE);
+        Object label = g.get(K_LABEL);
+        return new Payload((String) st, color == null ? 0 : color, asInt(g.get(K_TEMP)),
+                src instanceof String ? (String) src : null, label instanceof String ? (String) label : "",
+                asInt(g.get(K_COOLDOWN)), time == null ? 0L : time, conn != null && conn == 1);
+    }
+
+    /** Recent and worth showing. Old or missing data must leave the music app untouched. */
+    public static boolean usable(Payload p, long nowMs) {
+        if (p == null || !p.connected || "UNKNOWN".equals(p.state)) return false;
+        long age = nowMs - p.timeMs;
+        return age >= -5_000L && age <= MAX_AGE_MS;
+    }
+
+    /** Coloured circle for the state: Android Auto draws the text in one colour only. */
+    public static String dot(String state) {
+        if ("COLD".equals(state)) return "\uD83D\uDD34";       // 🔴
+        if ("WARM".equals(state)) return "\uD83D\uDFE0";       // 🟠
+        if ("READY".equals(state)) return "\uD83D\uDFE2";      // 🟢
+        if ("COOLDOWN".equals(state) || "DONE".equals(state)) return "\uD83D\uDD35"; // 🔵
+        return "";
+    }
+
+    /** Engine part only, e.g. "🟢 85 °C ŠLIAP · TURBO 45 s", or null when nothing should be shown. */
+    public static String engine(Payload p, long nowMs) {
+        if (!usable(p, nowMs)) return null;
+        if ("DONE".equals(p.state)) return dot(p.state) + " " + p.label;
+        if (p.temp == null) return null;
+        String src = "COOL".equals(p.source) ? "H2O " : "";
+        String base = (dot(p.state) + " " + src + p.temp + " °C " + p.label).trim();
+        return p.cooldownSec != null ? base + " · TURBO " + p.cooldownSec + " s" : base;
+    }
+
+    /** "Artist · engine", or the artist unchanged when there is nothing to show. */
+    public static CharSequence withArtist(CharSequence artist, String engine) {
+        if (engine == null) return artist;
+        if (artist == null || artist.toString().trim().isEmpty()) return engine;
+        return artist + " · " + engine;
+    }
+
+    private static Integer asInt(Object o) {
+        if (o instanceof Number) return ((Number) o).intValue();
+        if (o instanceof String) {
+            try {
+                return Integer.parseInt((String) o);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static Long asLong(Object o) {
+        if (o instanceof Number) return ((Number) o).longValue();
+        if (o instanceof String) {
+            try {
+                return Long.parseLong((String) o);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+}
