@@ -20,21 +20,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Signing key
-        # Repo secrets TR_KEYSTORE_B64 (base64 of a PKCS12 keystore, alias "turboready") and
-        # TR_KEYSTORE_PASSWORD. Missing (e.g. pull requests from forks): the runner's own debug key.
-        env:
-          KEY_B64: ${{ secrets.TR_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KEY_B64" ]; then
-            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/turboready.jks"
-            echo "TR_KEYSTORE=$RUNNER_TEMP/turboready.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::No signing key secret: APKs are signed with a temporary debug key."
-          fi
       - name: Unit tests + APKs
-        env:
-          TR_KEYSTORE_PASSWORD: ${{ secrets.TR_KEYSTORE_PASSWORD }}
         run: ./gradlew --no-daemon testDebugUnitTest :app:assembleDebug :probe:assembleDebug
       - uses: actions/upload-artifact@v4
         with:

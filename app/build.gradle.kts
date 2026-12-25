@@ -32,18 +32,16 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
 
-    // One fixed signing key for every build, so TurboReady updates install over the old version
-    // (a new key would need an uninstall, which also takes YouTube Music's TurboReady permission).
-    // CI decodes the key from the repo secrets into TR_KEYSTORE; without it: the usual debug key.
-    System.getenv("TR_KEYSTORE")?.takeIf { file(it).exists() }?.let { path ->
-        signingConfigs.create("fixed") {
-            storeFile = file(path)
-            storePassword = System.getenv("TR_KEYSTORE_PASSWORD")
-            keyAlias = "turboready"
-            keyPassword = System.getenv("TR_KEYSTORE_PASSWORD")
-        }
-        buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("fixed")
+    // One fixed signing key for every build (also on CI), so TurboReady updates install over the
+    // old version. A new key would need an uninstall, which also takes YouTube Music's TurboReady
+    // permission. Personal app: the key is kept in the repo on purpose (signing/README.md).
+    signingConfigs.create("fixed") {
+        storeFile = rootProject.file("signing/turboready.jks")
+        storePassword = "8a2bd0d05c95aa6e69937413b6a75764"
+        keyAlias = "turboready"
+        keyPassword = "8a2bd0d05c95aa6e69937413b6a75764"
     }
+    buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("fixed")
     lint { abortOnError = false }
 }
 
