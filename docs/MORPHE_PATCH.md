@@ -27,8 +27,13 @@ the slots). Option **Engine panel automatically** off → the panel only shows b
 Boost = intake manifold pressure (PID 0B) − outside pressure (PID 33). If the car does not answer PID 0B,
 the boost column shows "—".
 
-It shows in the media player of the notification shade, on the lock screen and in Android Auto / ZLink,
-not in the YouTube Music app's own player screen (the app draws that from its own data).
+**In YouTube Music's own player** the panel covers the song picture too, and a small **Song | Engine**
+switch sits at the top of the picture (like the app's Song / Video switch). It is the same choice as in
+the car: switch on the phone, the car follows, and the other way round. In video mode it is hidden with
+the picture. It finds the picture by its resource name `player_thumbnail` (tested target: YouTube Music
+9.35.54, the version Morphe suggests).
+
+The artist-line text shows in the notification shade, on the lock screen and in Android Auto / ZLink.
 
 - It does no OBD/Bluetooth work: it only reads TurboReady's local broadcast/provider ([DATA_CONTRACT.md](DATA_CONTRACT.md)).
 - No fresh data (TurboReady off, car off, data older than 10 s) → the metadata stays original.
@@ -77,5 +82,6 @@ Local build: `cd morphe && ./gradlew :patches:buildAndroid` → `morphe/patches/
 | Test mode text missing too | The patch was not selected, or Android Auto shows a cached card: disconnect/reconnect the phone. `adb logcat -s TurboStatus` must show `listening for TurboReady`. |
 | Text stays after the car is off | It disappears 11 s after TurboReady stops sending. |
 | No panel button | It only shows while TurboReady has fresh data. On the phone (Android 13+) the notification has room for 2 extra buttons; in Android Auto look in the "…" overflow. |
+| No Song \| Engine switch in the app | Only with fresh TurboReady data (or test mode). `adb logcat -s TurboStatus` says `player_thumbnail not found` on a YouTube Music version with another layout. |
 | Boost shows "—" | The car does not answer PID 0B. Old TurboReady (before 2.3) does not send boost. |
 | Patching fails in the manager | Use the YouTube Music version Morphe suggests. Send the patch log. |

@@ -223,6 +223,7 @@ final class TurboPlayerUi implements Application.ActivityLifecycleCallbacks {
         private long renderedAt;
         private boolean showPanel;
         private boolean chip;
+        private boolean ownCorners;   // the picture is not clipped by its outline: round the panel here
         private float density = 3f;
         private final RectF chipRect = new RectF();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -230,6 +231,7 @@ final class TurboPlayerUi implements Application.ActivityLifecycleCallbacks {
 
         void show(View host, TurboText.Payload p, boolean wantPanel) {
             density = host.getResources().getDisplayMetrics().density;
+            ownCorners = !host.getClipToOutline();
             boolean newChip = p != null;
             boolean newPanel = p != null && wantPanel;
             boolean dirty = newChip != chip || newPanel != showPanel;
@@ -241,7 +243,7 @@ final class TurboPlayerUi implements Application.ActivityLifecycleCallbacks {
                 long now = SystemClock.elapsedRealtime();
                 boolean stateChange = panelKey == null || !panelKey.startsWith(p.state + '|' + p.cooldownSec + '|');
                 if (!key.equals(panelKey) && (stateChange || now - renderedAt >= MIN_RENDER_MS)) {
-                    panel = TurboPanel.render(p, Math.min(px, 1440));
+                    panel = TurboPanel.render(p, Math.min(px, 1440), false);
                     panelKey = key;
                     renderedAt = now;
                     dirty = true;
@@ -274,9 +276,11 @@ final class TurboPlayerUi implements Application.ActivityLifecycleCallbacks {
                 RectF dst = new RectF(b.centerX() - side / 2f, b.centerY() - side / 2f,
                         b.centerX() + side / 2f, b.centerY() + side / 2f);
                 c.save();
-                clip.reset();
-                clip.addRoundRect(new RectF(b), side * 0.03f, side * 0.03f, Path.Direction.CW);
-                c.clipPath(clip);
+                if (ownCorners) {
+                    clip.reset();
+                    clip.addRoundRect(new RectF(b), side * 0.03f, side * 0.03f, Path.Direction.CW);
+                    c.clipPath(clip);
+                }
                 c.drawColor(0xFF101114);
                 c.drawBitmap(panel, null, dst, paint);
                 c.restore();

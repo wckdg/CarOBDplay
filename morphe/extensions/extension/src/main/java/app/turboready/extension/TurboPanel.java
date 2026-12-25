@@ -36,11 +36,14 @@ final class TurboPanel {
 
     /** A new SIZE × SIZE bitmap for [p], which must be usable. */
     static Bitmap render(TurboText.Payload p) {
-        return render(p, SIZE);
+        return render(p, SIZE, true);
     }
 
-    /** A new [px] × [px] bitmap (the in-app player cover is bigger than the Android Auto card). */
-    static Bitmap render(TurboText.Payload p, int px) {
+    /**
+     * A new [px] × [px] bitmap (the in-app player cover is bigger than the Android Auto card).
+     * [brand] = the "TURBOREADY" line at the top; the in-app player has its switch there instead.
+     */
+    static Bitmap render(TurboText.Payload p, int px, boolean brandOn) {
         Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         c.drawColor(BG);
@@ -50,9 +53,10 @@ final class TurboPanel {
         float cx = SIZE / 2f, cy = 232f, r = 156f;
 
         // Brand line.
+        boolean brandLine = brandOn;
         Paint brand = text(17f, FAINT, Typeface.create("sans-serif-medium", Typeface.NORMAL));
         brand.setLetterSpacing(0.32f);
-        c.drawText("TURBOREADY", cx, 42f, brand);
+        if (brandLine) c.drawText("TURBOREADY", cx, 42f, brand);
 
         // Ring: track, then progress in the state colour. Opening at the bottom for the stats row.
         RectF oval = new RectF(cx - r, cy - r, cx + r, cy + r);
